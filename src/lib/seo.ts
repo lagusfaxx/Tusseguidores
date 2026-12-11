@@ -13,14 +13,19 @@ type PageSeo = {
   title: string;
   description: string;
   path: string;
+  /**
+   * URL canónica si no es la propia página. Las variantes de nivel de un mismo
+   * servicio la apuntan a su página de categoría (ver producto/[slug]).
+   */
+  canonicalPath?: string;
   keywords?: string | null;
   image?: string | null;
   noindex?: boolean;
 };
 
-export function buildMetadata({ title, description, path, keywords, image, noindex }: PageSeo): Metadata {
+export function buildMetadata({ title, description, path, canonicalPath, keywords, image, noindex }: PageSeo): Metadata {
   const s = getSettings();
-  const url = absoluteUrl(path);
+  const url = absoluteUrl(canonicalPath ?? path);
   // Un SVG no sirve como imagen de Open Graph: si el producto solo tiene su
   // portada SVG, generamos un PNG con la ruta /api/og.
   const usable = image && !image.endsWith(".svg") ? image : null;

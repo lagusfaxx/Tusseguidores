@@ -10,7 +10,7 @@ import { cantidadDePrueba, pruebaDisponible } from "@/lib/prueba";
 import { LevelCompare } from "@/components/level-compare";
 import { PlatformIcon, CheckIcon, BoltIcon, ShieldIcon } from "@/components/icons";
 import {
-  getProductBySlug, getPricedTiers, getProductsByPlatform, parseJson,
+  getProductBySlug, getPricedTiers, getPlatformServiceTypes, getProductsByPlatform, parseJson,
 } from "@/lib/catalog";
 import { platformAccent, platformLabel, serviceTypeLabel } from "@/lib/labels";
 import {
@@ -45,12 +45,25 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
   const product = getProductBySlug(slug);
   if (!product) return { title: "Producto no encontrado" };
 
+  // Económico, estándar y premium de un mismo servicio son la misma página
+  // con otro precio: Google las ve como duplicadas, no indexa ninguna y las
+  // tres le quitan fuerza a /red/tipo, que es la que debe posicionar esa
+  // búsqueda. Las variantes declaran la categoría como canónica y salen del
+  // sitemap; siguen abiertas para comprar y para enlazarse.
+  const categoria = `/${product.platform}/${product.service_type}`;
+  const consolidar =
+    Boolean(product.level) &&
+    getPlatformServiceTypes().some(
+      (c) => c.platform === product.platform && c.service_type === product.service_type,
+    );
+
   return buildMetadata({
     title: product.seo_title || `${product.name} | TusSeguidores.cl`,
     description: product.seo_description || product.short_description,
     keywords: product.seo_keywords,
     image: product.og_image || product.image_url,
     path: `/producto/${product.slug}`,
+    canonicalPath: consolidar ? categoria : undefined,
     noindex: product.noindex === 1 || product.published !== 1,
   });
 }
