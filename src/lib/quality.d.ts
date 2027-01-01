@@ -13,3 +13,12 @@ export const ORDER_KINDS: Record<string, string>;
 export const SUPPORTED_ORDER_KINDS: string[];
 export function detectOrderKind(name: string, serviceType?: string): string;
 export function orderKindFromApiType(apiType: string | undefined, name?: string, serviceType?: string): string;
+export const FIABILIDAD_INICIAL: number;
+export function routingScore(service: {
+  drop_score: number;
+  speed_score: number;
+  route_speed?: number | null;
+  reliability?: number | null;
+}): number;
+export function dailyRateFromName(name: string): number | null;
+export function measuredSpeedScore(minutes: number): number;

@@ -6,6 +6,7 @@ import { avisoCorto, levelLabel } from "@/lib/level-defs";
 import { ArrowIcon, BoltIcon, PlatformIcon } from "./icons";
 import { productRating } from "@/lib/ratings";
 import { RatingChip } from "./stars";
+import { portadaDe } from "@/lib/portada-url";
 
 /**
  * Tarjeta de producto del catálogo, en dos formas.
@@ -34,6 +35,8 @@ export function ProductCard({
   // cliente compara cuatro tarjetas de un vistazo y ahí es donde decide.
   const aviso = avisoCorto(product.level, product.refill_days);
   const rating = productRating(product);
+
+  const portada = portadaDe(product);
 
   const color = { "--red": platformAccent(product.platform) } as React.CSSProperties;
 
@@ -89,7 +92,7 @@ export function ProductCard({
     <div className="relative w-[76px] shrink-0 self-start overflow-hidden rounded-lg sm:w-[104px]">
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
-        src={product.image_url || "/img/productos/generico.svg"}
+        src={portada}
         alt=""
         width={300}
         height={300}
@@ -122,7 +125,7 @@ export function ProductCard({
             <h3 className="mt-1 line-clamp-2 text-[15px] font-bold leading-snug text-white sm:text-[17px]">
               {product.name}
             </h3>
-            <p className="mt-1 hidden line-clamp-1 text-sm text-ink-400 sm:block">
+            <p className="mt-1 line-clamp-1 text-sm text-ink-400 max-sm:hidden">
               {product.short_description}
             </p>
             <div className="mt-1.5">{etiquetas}</div>
@@ -143,10 +146,10 @@ export function ProductCard({
       style={color}
       prefetch={false}
     >
-      <div className="relative w-[76px] shrink-0 self-start overflow-hidden rounded-lg sm:aspect-[16/7] sm:w-auto sm:self-auto sm:rounded-none">
+      <div className="relative w-[76px] shrink-0 self-start overflow-hidden rounded-lg sm:aspect-[16/10] sm:w-auto sm:self-auto sm:rounded-none">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
-          src={product.image_url || "/img/productos/generico.svg"}
+          src={portada}
           alt=""
           width={600}
           height={400}
@@ -154,9 +157,8 @@ export function ProductCard({
           decoding="async"
           className="aspect-square h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.04] sm:aspect-auto"
         />
-        {/* Velo oscuro: las portadas son degradados muy saturados y sin esto
-            la etiqueta de encima no se lee. */}
-        <span className="pointer-events-none absolute inset-0 hidden bg-gradient-to-t from-ink-950/70 via-transparent to-transparent sm:block" />
+        {/* Velo corto: lo justo para que se lea la etiqueta sin apagar la portada. */}
+        <span className="pointer-events-none absolute inset-x-0 bottom-0 hidden h-1/3 bg-gradient-to-t from-ink-950/60 to-transparent sm:block" />
         <span className="absolute bottom-2 left-2.5 hidden items-center gap-1.5 rounded-md bg-ink-950/60 px-1.5 py-1 text-[11px] font-semibold text-white backdrop-blur sm:inline-flex">
           <PlatformIcon slug={product.platform} className="h-3.5 w-3.5" />
           {platformLabel(product.platform)}
@@ -185,11 +187,11 @@ export function ProductCard({
 
         {/* Alto fijo: sin esto, una descripción de una línea sube el precio de
             esa tarjeta y desalinea toda la fila. */}
-        <p className="mt-1.5 hidden line-clamp-2 min-h-[2.5rem] text-sm leading-relaxed text-ink-400 sm:block">
+        <p className="mt-1.5 line-clamp-2 min-h-[2.85rem] text-sm leading-relaxed text-ink-400 max-sm:hidden">
           {product.short_description}
         </p>
 
-        <div className="mt-1.5 sm:mt-3">{etiquetas}</div>
+        <div className="mt-1.5 sm:mb-4 sm:mt-3">{etiquetas}</div>
 
         <div className="mt-2.5 flex items-end justify-between gap-3 border-white/8 sm:mt-auto sm:border-t sm:pt-4">
           <div>{precio}</div>

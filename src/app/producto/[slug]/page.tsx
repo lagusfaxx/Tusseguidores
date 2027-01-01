@@ -8,6 +8,7 @@ import { BuyBox } from "@/components/buy-box";
 import { BarraComprar } from "@/components/barra-comprar";
 import { cantidadDePrueba, pruebaDisponible } from "@/lib/prueba";
 import { LevelCompare } from "@/components/level-compare";
+import { portadaDe } from "@/lib/portada-url";
 import { PlatformIcon, CheckIcon, BoltIcon, ShieldIcon } from "@/components/icons";
 import {
   getProductBySlug, getPricedTiers, getProductsByPlatform, parseJson,
@@ -153,8 +154,6 @@ export default async function ProductPage({ params }: Params) {
         ].join("\n")
       : null;
 
-  const fotoPropia = Boolean(product.image_url) && !product.image_url!.startsWith("/img/productos/");
-
   const productLd = {
     "@context": "https://schema.org",
     "@type": "Product",
@@ -250,19 +249,16 @@ export default async function ProductPage({ params }: Params) {
 
             {/* -------------------------------------------------- Contenido largo */}
             <div className="lg:col-start-1 lg:row-start-2">
-              {/* Solo con foto subida desde el panel: la portada generada es un
-                  color plano y aquí no aporta. */}
-              <div className={`relative mb-5 overflow-hidden rounded-2xl border border-white/10 ${fotoPropia ? "" : "hidden"}`}>
+              <div className="relative mb-5 overflow-hidden rounded-2xl border border-white/10">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
-                  src={product.image_url || "/img/productos/generico.svg"}
+                  src={portadaDe(product)}
                   alt={product.name}
                   width={600}
                   height={400}
-                  loading={fotoPropia ? "eager" : "lazy"}
-                  className="aspect-[16/6] w-full object-cover sm:aspect-[16/5]"
+                  className="aspect-[16/8] w-full object-cover sm:aspect-[16/7]"
                 />
-                <span className="pointer-events-none absolute inset-0 bg-gradient-to-t from-ink-950/85 via-ink-950/15 to-transparent" />
+                <span className="pointer-events-none absolute inset-0 bg-gradient-to-t from-ink-950/70 via-transparent to-transparent" />
                 <div className="absolute inset-x-0 bottom-0 flex items-center gap-2 p-3 text-xs font-semibold sm:p-4">
                   <PlatformIcon slug={product.platform} className="h-4 w-4" />
                   {platformLabel(product.platform)}

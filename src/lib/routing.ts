@@ -1,5 +1,5 @@
 import { all, get } from "./db";
-import { DROP_WEIGHT, SPEED_WEIGHT, ROUTABLE_GEOS, SUPPORTED_ORDER_KINDS } from "./quality.mjs";
+import { DROP_WEIGHT, SPEED_WEIGHT, ROUTABLE_GEOS, SUPPORTED_ORDER_KINDS, routingScore } from "./quality.mjs";
 import { PROVEEDOR_PRINCIPAL } from "./provider";
 import type { ProviderService } from "./types";
 
@@ -17,7 +17,8 @@ import type { ProviderService } from "./types";
 
 export type Candidate = ProviderService & { score: number };
 
-const SCORE = `(s.drop_score * ${DROP_WEIGHT} + s.speed_score * ${SPEED_WEIGHT})`;
+// La misma cuenta que routingScore(), en SQL para poder ordenar.
+const SCORE = `((s.drop_score * ${DROP_WEIGHT} + COALESCE(s.route_speed, s.speed_score) * ${SPEED_WEIGHT}) * s.reliability / 100.0)`;
 
 export type RoutingInput = {
   platform: string;
@@ -94,7 +95,7 @@ export function rankCandidates(input: RoutingInput, limit = 10): Candidate[] {
         AND s.max_qty >= ?
         AND s.rate_usd_per_1000 > 0
         AND s.rate_usd_per_1000 <= ?
-        ${techo != null ? "AND COALESCE(s.avg_minutes, s.start_minutes) <= ?" : ""}
+        ${techo != null ? "AND (COALESCE(s.avg_minutes, s.start_minutes) IS NULL OR COALESCE(s.avg_minutes, s.start_minutes) <= ?)" : ""}
       ORDER BY score DESC, s.rate_usd_per_1000 ASC
       LIMIT ?`,
     [
@@ -138,7 +139,7 @@ export function pickService(input: RoutingInput, autoSelect: boolean): Routed | 
     if (!referenceUsable) return null;
     return {
       service: reference,
-      score: reference.drop_score * DROP_WEIGHT + reference.speed_score * SPEED_WEIGHT,
+      score: routingScore(reference),
       rerouted: false,
       reason: "Servicio fijo del producto.",
     };
@@ -155,7 +156,7 @@ export function pickService(input: RoutingInput, autoSelect: boolean): Routed | 
     if (!referenceUsable) return null;
     return {
       service: reference,
-      score: reference.drop_score * DROP_WEIGHT + reference.speed_score * SPEED_WEIGHT,
+      score: routingScore(reference),
       rerouted: false,
       reason: "No había alternativas dentro del presupuesto; se usó el servicio de referencia.",
     };
@@ -175,7 +176,9 @@ export function pickService(input: RoutingInput, autoSelect: boolean): Routed | 
     score: best.score,
     rerouted: true,
     reason: referenceUsable
-      ? `Elegido por calidad: retención ${best.drop_score}/100 y velocidad ${best.speed_score}/100.`
+      ? `Elegido por calidad: retención ${best.drop_score}/100, velocidad ${best.route_speed ?? best.speed_score}/100 ` +
+        `y cumplimiento ${best.reliability}/100` +
+        (best.real_orders ? ` en ${best.real_orders} entrega(s) nuestras.` : " (sin historial).")
       : `El servicio de referencia no estaba disponible; se enrutó al mejor activo (#${best.service_id}).`,
   };
 }

@@ -3,6 +3,7 @@ import { getPlatformsWithProducts } from "@/lib/catalog";
 import { getSettings, getBoolSetting } from "@/lib/settings";
 import { platformAccent, platformLabel, sortPlatforms } from "@/lib/labels";
 import { pruebaDisponible } from "@/lib/prueba";
+import { LogoMarca } from "./logo";
 import { HeaderNav } from "./header-nav";
 
 export function SiteHeader() {
@@ -18,9 +19,7 @@ export function SiteHeader() {
     <header className="sticky top-0 z-40 border-b border-white/8 bg-ink-950/90 backdrop-blur-md">
       <div className="mx-auto flex h-16 max-w-6xl items-center px-4">
         <Link href="/" className="flex shrink-0 items-center gap-2 font-extrabold tracking-tight">
-          <span className="grid h-8 w-8 place-items-center rounded-lg bg-lime-400 text-sm text-ink-950">
-            TS
-          </span>
+          <LogoMarca className="h-8 w-8" />
           <span className="font-display text-[18px]">
             Tus<span className="text-lime-400">Seguidores</span>
           </span>

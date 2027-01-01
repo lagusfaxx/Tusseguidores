@@ -66,7 +66,7 @@ export function organizationLd() {
     "@type": "Organization",
     name: s.site_name,
     url: siteUrl(),
-    logo: absoluteUrl("/icon.svg"),
+    logo: absoluteUrl("/icon-512.png"),
     areaServed: "CL",
     sameAs: [] as string[],
   };

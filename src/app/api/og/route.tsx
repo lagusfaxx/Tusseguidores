@@ -26,16 +26,18 @@ export function GET(request: Request) {
         }}
       >
         <div style={{ display: "flex", alignItems: "center", gap: 16 }}>
-          <div
-            style={{
-              width: 56, height: 56, borderRadius: 14, display: "flex",
-              alignItems: "center", justifyContent: "center",
-              background: "linear-gradient(135deg,#7c3aed,#ff2e93)",
-              color: "#fff", fontSize: 24, fontWeight: 800,
-            }}
-          >
-            TS
-          </div>
+          <svg width="60" height="60" viewBox="0 0 48 48">
+            <rect width="48" height="48" rx="12" fill="#c4ff45" />
+            <circle cx="24" cy="14.5" r="6" fill="#0b0d05" />
+            <path
+              d="M11.5 35.5 24 25.5l12.5 10"
+              fill="none"
+              stroke="#0b0d05"
+              strokeWidth="7"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          </svg>
           <div style={{ color: "#fff", fontSize: 30, fontWeight: 800 }}>TusSeguidores.cl</div>
         </div>
 

@@ -35,7 +35,7 @@ export function cantidadDePrueba(): number {
 }
 
 /**
- * El servicio de seguidores más barato entre los rápidos, del proveedor que
+ * El servicio de seguidores más barato entre los rápidos que sí entregan, del proveedor que
  * hoy atiende esa red (el de su producto de seguidores publicado).
  */
 function servicioDePrueba(platform: string, cantidad: number): ProviderService | undefined {
@@ -54,7 +54,7 @@ function servicioDePrueba(platform: string, cantidad: number): ProviderService |
         AND service_type = 'seguidores' AND variant = '' AND order_kind = 'default'
         AND geo IN (${ROUTABLE_GEOS.map(() => "?").join(",")})
         AND min_qty <= ? AND max_qty >= ? AND rate_usd_per_1000 > 0
-      ORDER BY (speed_score >= 80) DESC, rate_usd_per_1000 ASC, speed_score DESC
+      ORDER BY (reliability >= 60) DESC, (COALESCE(route_speed, speed_score) >= 80) DESC, rate_usd_per_1000 ASC, speed_score DESC
       LIMIT 1`,
     [provider, platform, ...ROUTABLE_GEOS, cantidad, cantidad],
   );

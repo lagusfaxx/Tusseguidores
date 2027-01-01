@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireUser, hashPassword } from "@/lib/auth";
 import { all, db, get, run, rescoreServices } from "@/lib/db";
+import { medirServicios } from "@/lib/rendimiento";
 import { setSettings, invalidateSettings, getBoolSetting } from "@/lib/settings";
 import { algunProveedorConfigurado } from "@/lib/provider";
 import { testCredentials } from "@/lib/flow";
@@ -873,6 +874,7 @@ export async function cambiarProveedor(_prev: ActionState, formData: FormData): 
 export async function rescoreCatalog(_prev: ActionState): Promise<ActionState> {
   await guard();
   const total = rescoreServices();
+  medirServicios();
   // Los productos guardan el plazo con el que se publicaron: si el recálculo
   // cambió lo que sabemos, hay que actualizarlos o seguirán prometiendo lo que
   // ya no es verdad.

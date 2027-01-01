@@ -671,9 +671,6 @@ npm run parse-catalog -- ruta/precios_panel.txt ruta/services_update.txt
 # 2. Sembrar la base de datos (catálogo + productos + usuario admin)
 npm run seed
 
-# 3. Generar las portadas de los productos (opcional, ya vienen en el repo)
-node scripts/generate-images.mjs
-
 npm run dev
 ```
 
@@ -730,12 +727,14 @@ src/
     topups.ts                   recargas por Webpay y transferencia
     tickets.ts                  soporte y solicitudes de reposición
     taxonomy.mjs                clasificación de servicios
+    rendimiento.ts              cómo entrega de verdad cada servicio (corrige la elección)
+    portada.ts                  portadas SVG de los productos, dibujadas al vuelo
     targets.ts                  destino del pedido: perfil o publicación
     ratings.ts                  calificación de la tienda y de cada producto
 scripts/
   parse-catalog.mjs             listas del proveedor -> catalog.json
   seed.mjs                      importación y catálogo inicial
-  generate-images.mjs           portadas SVG
+  arte/                         fuentes del logo y de la portada (node scripts/arte/generar.cjs)
 ```
 
 ---

@@ -4,6 +4,7 @@ import { logEvent, getOrderByCode, retryUndispatched, syncOpenOrders, sendToProv
 import { publicarNiveles } from "../autolevels";
 import { algunProveedorConfigurado } from "../provider";
 import { rescoreServices } from "../db";
+import { medirServicios } from "../rendimiento";
 import { agregarMensaje } from "../tickets";
 import { resumirSincronizacion, sincronizarProveedores } from "../catalog-sync";
 import { revalidatePath } from "next/cache";
@@ -68,6 +69,7 @@ export function republicarNiveles(platform?: string) {
 
 export function recalcularCalidad() {
   const total = rescoreServices();
+  medirServicios();
   anotar(null, "recalcular_calidad", `${total} servicios`);
   refrescarTienda();
   return { servicios: total };

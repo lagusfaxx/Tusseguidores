@@ -39,6 +39,12 @@ CREATE TABLE IF NOT EXISTS provider_services (
   start_minutes        INTEGER,
   drop_score           INTEGER NOT NULL DEFAULT 50,
   speed_score          INTEGER NOT NULL DEFAULT 50,
+  -- Cómo ha entregado de verdad con nuestros pedidos (ver rendimiento.ts).
+  -- Con esto se corrige lo que promete el nombre al elegir servicio.
+  reliability          INTEGER NOT NULL DEFAULT 85,
+  route_speed          INTEGER,
+  real_minutes         INTEGER,
+  real_orders          INTEGER NOT NULL DEFAULT 0,
   -- Región a la que apunta el servicio y subtipo dentro de su categoría.
   -- Se usan para no enrutar un producto a algo que no le corresponde.
   geo                  TEXT    NOT NULL DEFAULT 'global',

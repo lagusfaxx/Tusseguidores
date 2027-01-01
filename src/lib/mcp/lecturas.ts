@@ -208,6 +208,7 @@ export function catalogoPublicado(input: { platform?: string; soloProblemas?: bo
             p.auto_managed, p.auto_select,
             s.rate_usd_per_1000 AS costo_usd_1000, s.provider_enabled AS servicio_activo,
             s.drop_score AS retencion, s.speed_score AS velocidad,
+            s.reliability AS cumplimiento, s.real_orders AS entregas_medidas, s.real_minutes AS minutos_reales,
             (SELECT COUNT(*) FROM orders o WHERE o.product_id = p.id
                AND o.payment_status = 'paid') AS ventas
        FROM products p

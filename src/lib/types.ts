@@ -22,6 +22,12 @@ export type ProviderService = {
   start_minutes: number | null;
   drop_score: number;
   speed_score: number;
+  /** 0-100: qué parte de lo que le pedimos ha entregado. 85 = sin historial. */
+  reliability: number;
+  /** Velocidad corregida con las entregas reales. NULL = sin medir. */
+  route_speed: number | null;
+  real_minutes: number | null;
+  real_orders: number;
   geo: string;
   variant: string;
   order_kind: string;
