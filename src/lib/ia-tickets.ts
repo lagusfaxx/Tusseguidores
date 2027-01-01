@@ -296,7 +296,7 @@ function contextoDelTicket(ticket: Ticket): string {
           ? ` · el cliente avisó que transfirió el ${order.transfer_notified_at} (UTC), falta que una persona lo confirme`
           : " · el cliente todavía no aprieta \"Ya transferí\""
         : ""),
-    `Destino${destinos.length > 1 ? "s" : ""}: ${(destinos.length ? destinos.map((d) => d.link) : [order.link]).join(", ")}`,
+    `Destino${destinos.length > 1 ? "s" : ""}: ${(destinos.length ? destinos.map((d) => (d.label ? `${d.label} en ${d.link}` : d.link)) : [order.link]).join(", ")}`,
     avance
       ? `Avance: faltan ${formatNumber(avance.restante)} de ${formatNumber(avance.cantidad)} (${avance.porcentaje}% entregado).`
       : "Avance: sin datos todavía.",

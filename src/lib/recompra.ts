@@ -1,4 +1,5 @@
 import { get } from "./db";
+import { packPorId } from "./packs";
 import type { Order } from "./types";
 
 /**
@@ -11,6 +12,7 @@ import type { Order } from "./types";
  * ficha sin datos: ahí cada compra es distinta.
  */
 export function rutaRecompra(order: Order): string | null {
+  if (order.pack_id) return packPorId(order.pack_id) ? `/packs/${order.pack_id}` : null;
   if (!order.product_id) return null;
   const producto = get<{ slug: string }>(
     "SELECT slug FROM products WHERE id = ? AND published = 1",

@@ -1,10 +1,11 @@
 "use client";
 
-import { useActionState, useEffect, useMemo, useState, useTransition } from "react";
-import { useFormStatus } from "react-dom";
-import { revisarCupon, startCheckout, type CheckoutState, type CuponRevisado } from "@/app/producto/actions";
+import { useActionState, useEffect, useMemo, useState } from "react";
+import { startCheckout, type CheckoutState } from "@/app/producto/actions";
 import type { PricedTier } from "@/lib/types";
-import { CheckIcon, LockIcon } from "./icons";
+import {
+  BotonesDePago, CampoCupon, CLAVE_CORREO, claveDestino, clp, guardar, leer, NotasDePago, num, useCupon,
+} from "./compra";
 
 type Props = {
   productId: number;
@@ -42,31 +43,6 @@ type Props = {
   platform: string;
 };
 
-/**
- * Lo que el navegador recuerda de la última compra. Quien vuelve a comprar no
- * debería escribir de nuevo su correo ni su usuario: es la diferencia entre
- * una recompra de diez segundos y una de un minuto. Vive solo en el
- * dispositivo del cliente; si el navegador no deja guardar, no pasa nada.
- */
-const CLAVE_CORREO = "ts:correo";
-const claveDestino = (platform: string) => `ts:destino:${platform}`;
-
-function leer(clave: string): string {
-  try {
-    return window.localStorage.getItem(clave) ?? "";
-  } catch {
-    return "";
-  }
-}
-
-function guardar(clave: string, valor: string) {
-  try {
-    if (valor) window.localStorage.setItem(clave, valor);
-  } catch {
-    // Navegación privada o almacenamiento lleno: se sigue sin recordar.
-  }
-}
-
 /** Precio por unidad: con decimales solo cuando hacen falta para comparar. */
 function porUnidad(priceClp: number, quantity: number): string {
   const valor = priceClp / Math.max(1, quantity);
@@ -86,54 +62,6 @@ function roundToEnding(value: number, ending: number): number {
   return base >= value ? base : base + step;
 }
 
-const clp = new Intl.NumberFormat("es-CL", { style: "currency", currency: "CLP", maximumFractionDigits: 0 });
-const num = new Intl.NumberFormat("es-CL");
-
-function BotonesDePago({
-  price, disabled, label, transferencia,
-}: {
-  price: number;
-  disabled?: boolean;
-  label?: string;
-  transferencia: boolean;
-}) {
-  const { pending } = useFormStatus();
-
-  if (disabled && label) {
-    return (
-      <button type="button" className="btn btn-primary mt-5 w-full text-base" disabled>
-        {label}
-      </button>
-    );
-  }
-
-  return (
-    <div className="mt-5 space-y-2.5">
-      <button
-        type="submit"
-        name="metodo"
-        value="flow"
-        className="btn btn-primary w-full text-base"
-        disabled={pending}
-      >
-        {pending ? "Un momento…" : `Pagar ${clp.format(price)}`}
-      </button>
-
-      {transferencia ? (
-        <button
-          type="submit"
-          name="metodo"
-          value="transferencia"
-          className="btn btn-ghost w-full text-base"
-          disabled={pending}
-        >
-          Pagar por transferencia
-        </button>
-      ) : null}
-    </div>
-  );
-}
-
 export function BuyBox(props: Props) {
   const { tiers, minQty, maxQty, ratePer1000Clp, minPriceClp } = props;
   const defaultTier = tiers.find((t) => t.popular) ?? tiers[0];
@@ -150,9 +78,7 @@ export function BuyBox(props: Props) {
   // privada") borraba el usuario y el correo y obligaba a escribir todo otra vez.
   const [link, setLink] = useState("");
   const [email, setEmail] = useState("");
-  const [coupon, setCoupon] = useState("");
   const [recordado, setRecordado] = useState(false);
-  const [cuponAbierto, setCuponAbierto] = useState(false);
 
   // El paquete con el precio por unidad más bajo. Se marca solo si de verdad
   // es más barato que otro: con un único precio no hay nada que comparar.
@@ -170,14 +96,9 @@ export function BuyBox(props: Props) {
     const query = new URLSearchParams(window.location.search);
     const destino = query.get("destino")?.trim() ?? "";
     const cantidad = Number(query.get("cantidad"));
-    const cupon = query.get("cupon")?.trim() ?? "";
 
     const correo = leer(CLAVE_CORREO);
     if (correo) setEmail(correo);
-    if (cupon) {
-      setCoupon(cupon.toUpperCase());
-      setCuponAbierto(true);
-    }
 
     if (destino) {
       setLink(destino);
@@ -243,23 +164,25 @@ export function BuyBox(props: Props) {
   const totalUnidades = quantity * destinos;
   const totalPrecio = price * destinos;
 
-  // Cupón: se revisa contra el total en pantalla y se muestra el descuento
-  // antes de pagar. Si cambia el código o el total, hay que aplicarlo de nuevo.
-  const [cupon, setCupon] = useState<CuponRevisado | null>(null);
-  const [revisando, revisar] = useTransition();
-  useEffect(() => {
-    setCupon(null);
-  }, [coupon, totalPrecio]);
-  const descuento = cupon?.ok ? cupon.discountClp : 0;
+  const cupon = useCupon(totalPrecio);
+  const descuento = cupon.descuento;
   const aPagar = totalPrecio - descuento;
 
-  function aplicarCupon() {
-    const codigo = coupon.trim();
-    if (!codigo) return;
-    revisar(async () => {
-      setCupon(await revisarCupon(codigo, totalPrecio));
-    });
-  }
+  // La siguiente cantidad que cuesta más que la elegida, si rinde al menos lo
+  // mismo por unidad. Solo si el salto es razonable: a quien mira 100 no se le
+  // ofrecen 5.000.
+  const siguiente = useMemo(() => {
+    const actual = tiers.find((t) => t.id === selected);
+    if (!actual || isCustomComments) return null;
+    const mayor = tiers
+      .filter((t) => t.quantity > actual.quantity && t.priceClp > actual.priceClp)
+      .sort((x, y) => x.quantity - y.quantity)[0];
+    if (!mayor || mayor.priceClp > actual.priceClp * 2.6) return null;
+    // Con margen de redondeo: $4.990 y $2.490 son el mismo precio por unidad.
+    return mayor.priceClp / mayor.quantity <= (actual.priceClp / actual.quantity) * 1.02
+      ? { ...mayor, extra: mayor.priceClp - actual.priceClp, mas: mayor.quantity - actual.quantity }
+      : null;
+  }, [tiers, selected, isCustomComments]);
 
   return (
     <form action={formAction} onSubmit={recordar} className="card p-5 sm:p-6">
@@ -366,6 +289,19 @@ export function BuyBox(props: Props) {
         </div>
       ) : null}
 
+      {siguiente ? (
+        <button
+          type="button"
+          onClick={() => setSelected(siguiente.id)}
+          className="mt-3 flex w-full items-center justify-between gap-3 rounded-xl border border-lime-400/35 bg-lime-400/8 px-4 py-2.5 text-left text-sm transition-colors hover:border-lime-400"
+        >
+          <span>
+            Por <strong>{clp.format(siguiente.extra)}</strong> más llevas {num.format(siguiente.mas)} más
+          </span>
+          <span className="shrink-0 font-semibold text-lime-400">Subir a {num.format(siguiente.quantity)}</span>
+        </button>
+      ) : null}
+
       <div className="mt-5 space-y-4">
         <div>
           <div className="flex flex-wrap items-baseline justify-between gap-2">
@@ -470,43 +406,7 @@ export function BuyBox(props: Props) {
           </p>
         </div>
 
-        <details
-          className="text-sm"
-          open={cuponAbierto}
-          onToggle={(event) => setCuponAbierto(event.currentTarget.open)}
-        >
-          <summary className="cursor-pointer text-ink-400 hover:text-white">¿Tienes un cupón?</summary>
-          <div className="mt-2 flex gap-2">
-            <input
-              name="coupon"
-              type="text"
-              className="field uppercase"
-              placeholder="CUPON10"
-              autoComplete="off"
-              value={coupon}
-              onChange={(event) => setCoupon(event.target.value)}
-              onKeyDown={(event) => {
-                if (event.key === "Enter") {
-                  event.preventDefault();
-                  aplicarCupon();
-                }
-              }}
-            />
-            <button
-              type="button"
-              className="btn btn-ghost shrink-0 px-4 py-2 text-sm"
-              onClick={aplicarCupon}
-              disabled={revisando || !coupon.trim()}
-            >
-              {revisando ? "…" : "Aplicar"}
-            </button>
-          </div>
-          {cupon ? (
-            <p className={`mt-1.5 text-xs ${cupon.ok ? "text-lime-400" : "text-red-300"}`} role="status">
-              {cupon.ok ? `Descuento de ${clp.format(cupon.discountClp)} aplicado.` : cupon.error}
-            </p>
-          ) : null}
-        </details>
+        <CampoCupon {...cupon} />
       </div>
 
       <div className="mt-5 flex items-center justify-between rounded-xl border border-white/10 bg-white/4 px-4 py-3">
@@ -554,19 +454,7 @@ export function BuyBox(props: Props) {
         }
       />
 
-      <ul className="mt-4 space-y-1.5 text-xs text-ink-400">
-        <li className="flex items-center gap-1.5">
-          <LockIcon className="h-3.5 w-3.5 text-lime-400" />
-          Pago por Webpay · el pedido sale solo
-        </li>
-        {props.transferencia ? (
-          <li className="flex items-center gap-1.5">
-            <CheckIcon className="h-3.5 w-3.5 text-lime-400" />
-            Por transferencia te damos los datos
-          </li>
-        ) : null}
-        <li className="flex items-center gap-1.5"><CheckIcon className="h-3.5 w-3.5 text-lime-400" /> Nunca pedimos tu contraseña</li>
-      </ul>
+      <NotasDePago transferencia={props.transferencia} />
     </form>
   );
 }

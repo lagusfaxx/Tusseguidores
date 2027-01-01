@@ -2,7 +2,9 @@ import Link from "next/link";
 import type { Metadata } from "next";
 import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
+import { PackCard } from "@/components/pack-card";
 import { ProductCard } from "@/components/product-card";
+import { packsDestacados } from "@/lib/packs";
 import {
   getFeaturedProducts, getPlatformServiceTypes, getPlatformsWithProducts,
   getPublishedProducts, cheapestTier, groupByServiceType,
@@ -93,6 +95,7 @@ export default function HomePage() {
     };
   });
 
+  const packs = packsDestacados(3);
   const rating = storeRating();
   const prueba = pruebaDisponible() ? cantidadDePrueba() : 0;
   // Las combinaciones red + servicio que la gente busca por su nombre
@@ -219,6 +222,23 @@ export default function HomePage() {
             </p>
           ) : null}
         </section>
+
+        {/* ----------------------------------------------------------- Packs */}
+        {packs.length ? (
+          <section aria-label="Packs" className="mx-auto max-w-6xl px-4 pb-12 sm:pb-16">
+            <div className="flex items-end justify-between gap-4">
+              <p className="font-display text-2xl font-bold tracking-tight sm:text-3xl">
+                Llévalo todo junto y paga menos
+              </p>
+              <Link href="/packs" className="shrink-0 text-sm font-semibold text-ink-200 hover:text-white">
+                Ver packs →
+              </Link>
+            </div>
+            <div className="mt-5 grid gap-3 sm:mt-7 sm:grid-cols-2 sm:gap-5 lg:grid-cols-3">
+              {packs.map((pack) => <PackCard key={pack.id} pack={pack} conRed />)}
+            </div>
+          </section>
+        ) : null}
 
         {/* ------------------------------------------------- Panel mayorista */}
         {getBoolSetting("reseller_enabled", true) ? (

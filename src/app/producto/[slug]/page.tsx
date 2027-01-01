@@ -5,6 +5,8 @@ import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
 import { ProductCard } from "@/components/product-card";
 import { BuyBox } from "@/components/buy-box";
+import { PackSugerido } from "@/components/pack-card";
+import { packParaProducto } from "@/lib/packs";
 import { BarraComprar } from "@/components/barra-comprar";
 import { cantidadDePrueba, pruebaDisponible } from "@/lib/prueba";
 import { LevelCompare } from "@/components/level-compare";
@@ -103,6 +105,8 @@ export default async function ProductPage({ params }: Params) {
 
   const mayorista = getBoolSetting("reseller_enabled", true);
   const rating = productRating(product);
+
+  const packSugerido = packParaProducto(product);
 
   const related = getProductsByPlatform(product.platform)
     .filter((p) => p.id !== product.id)
@@ -236,6 +240,7 @@ export default async function ProductPage({ params }: Params) {
                 transferencia={transferenciaDisponible()}
                 platform={product.platform}
               />
+              {packSugerido ? <PackSugerido pack={packSugerido} /> : null}
               {product.service_type === "seguidores" && pruebaDisponible(product.platform) ? (
                 <Link
                   href={`/prueba-gratis?red=${product.platform}`}

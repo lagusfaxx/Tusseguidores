@@ -166,6 +166,7 @@ CREATE TABLE IF NOT EXISTS orders (
   code                TEXT    NOT NULL UNIQUE,
   product_id          INTEGER REFERENCES products(id),
   product_name        TEXT    NOT NULL,
+  pack_id             TEXT,                -- pack comprado; vacío = un solo producto
   provider_service_id INTEGER NOT NULL,   -- servicio al que se envió de verdad
   reference_service_id INTEGER,            -- servicio con el que se calculó el precio
   quantity            INTEGER NOT NULL,
@@ -232,6 +233,10 @@ CREATE TABLE IF NOT EXISTS order_targets (
   link              TEXT    NOT NULL,
   quantity          INTEGER NOT NULL,
   comments          TEXT,
+  -- Solo en los packs: qué producto es esta parte y cómo se le llama al cliente.
+  product_id        INTEGER,
+  label             TEXT,
+  reference_service_id INTEGER,
   provider_service_id INTEGER,
   provider_order_id INTEGER,
   provider_status   TEXT,

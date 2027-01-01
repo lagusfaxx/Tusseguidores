@@ -13,7 +13,8 @@ import {
   notificarPagoConfirmado, notificarPedidoCompletado, notificarPedidoTrabado,
   notificarVentaPagada,
 } from "./notify";
-import { necesitaPublicacion, revisarDestinos } from "./targets";
+import { necesitaPublicacion, revisarDestino, revisarDestinos } from "./targets";
+import { packPorId } from "./packs";
 import type { Order, OrderStatus, OrderTarget } from "./types";
 
 /** Comentarios escritos por el cliente: una línea por comentario, sin vacías. */
@@ -77,6 +78,57 @@ export function ensureTargets(order: Order): OrderTarget[] {
     ],
   );
   return orderTargets(order.id);
+}
+
+/**
+ * Los enlaces distintos que tiene un pack: el perfil y la publicación. Varias
+ * partes comparten enlace, así que al corregirlo se cambian todas a la vez.
+ */
+export function enlacesDePack(destinos: OrderTarget[]): { publicacion: boolean; link: string; ids: number[] }[] {
+  const grupos = new Map<boolean, { publicacion: boolean; link: string; ids: number[] }>();
+  for (const d of destinos) {
+    const publicacion = necesitaPublicacion(getProductById(d.product_id ?? 0)?.service_type ?? "");
+    const grupo = grupos.get(publicacion);
+    if (grupo) grupo.ids.push(d.id);
+    else grupos.set(publicacion, { publicacion, link: d.link, ids: [d.id] });
+  }
+  return [...grupos.values()];
+}
+
+/**
+ * Cambia los enlaces de un pedido que todavía no sale. La usan el cliente y el
+ * panel; quién puede y cuándo se decide antes de llamar aquí.
+ */
+export function corregirEnlacesDePack(
+  order: Order,
+  crudos: string[],
+): { ok: true; antes: string[]; links: string[] } | { ok: false; error: string } {
+  const destinos = orderTargets(order.id);
+  const grupos = enlacesDePack(destinos);
+  if (crudos.length !== grupos.length) {
+    return {
+      ok: false,
+      error: `Este pack lleva ${grupos.map((g) => (g.publicacion ? "el enlace de la publicación" : "tu perfil")).join(" y ")}: deja ${grupos.length}, uno por línea y en ese orden.`,
+    };
+  }
+  const links: string[] = [];
+  for (const [i, grupo] of grupos.entries()) {
+    const producto = getProductById(destinos.find((d) => d.id === grupo.ids[0])?.product_id ?? 0);
+    const revision = revisarDestino(crudos[i], producto?.platform ?? "", producto?.service_type ?? "");
+    if (!revision.ok) return { ok: false, error: `Línea ${i + 1}: ${revision.error}` };
+    links.push(revision.link);
+  }
+  db.transaction(() => {
+    grupos.forEach((grupo, i) => {
+      for (const id of grupo.ids) {
+        run("UPDATE order_targets SET link = ?, updated_at = datetime('now') WHERE id = ?", [links[i], id]);
+      }
+    });
+    run("UPDATE orders SET link = ?, updated_at = datetime('now') WHERE id = ?", [
+      orderTargets(order.id)[0].link, order.id,
+    ]);
+  })();
+  return { ok: true, antes: grupos.map((g) => g.link), links };
 }
 
 export type CouponResult = { code: string; discountClp: number } | null;
@@ -236,6 +288,112 @@ export function createOrder(input: CreateOrderInput): CreateOrderResult {
       : priceCustomQuantity(porDestino, product, product.rate_usd_per_1000, ctx);
   const base = unitario * links.length;
 
+  const comentarios = commentLines.length ? commentLines.join("\n") : null;
+  return guardarPedido({
+    product,
+    productName: product.name,
+    packId: null,
+    quantity,
+    base,
+    comments: comentarios,
+    serviceId: routed.service.service_id,
+    costUsd: costUsd(routed.service.rate_usd_per_1000, quantity),
+    // Un destino por publicación. Cada uno sale al proveedor por separado.
+    destinos: links.map((link) => ({ link, quantity: porDestino, comments: comentarios })),
+    detalle: links.length > 1
+      ? `, repartido entre ${links.length} publicaciones (${porDestino.toLocaleString("es-CL")} en cada una)`
+      : "",
+    input,
+  });
+}
+
+export type CreatePackOrderInput = {
+  packId: string;
+  /** Usuario o enlace del perfil: para seguidores y suscriptores. */
+  perfil: string;
+  /** Enlace de la publicación: para me gusta y visualizaciones. */
+  publicacion: string;
+} & DatosDeCompra;
+
+/**
+ * Pedido de un pack: un solo pago y un solo código, con una parte por
+ * servicio. Cada parte sale al proveedor como un pedido suyo, igual que cuando
+ * se reparte entre publicaciones.
+ */
+export function createPackOrder(input: CreatePackOrderInput): CreateOrderResult {
+  const pack = packPorId(input.packId);
+  if (!pack) return { ok: false, error: "Este pack no está disponible ahora. Mira los demás." };
+
+  const destinos: DestinoNuevo[] = [];
+  for (const item of pack.items) {
+    const revision = revisarDestino(
+      item.porPublicacion ? input.publicacion : input.perfil,
+      item.product.platform, item.product.service_type, item.product.order_kind,
+    );
+    if (!revision.ok) {
+      return { ok: false, error: `${item.porPublicacion ? "Publicación" : "Perfil"}: ${revision.error}` };
+    }
+    destinos.push({
+      link: revision.link,
+      quantity: item.cantidad,
+      comments: null,
+      productId: item.product.id,
+      label: item.texto,
+      referenceServiceId: item.product.provider_service_id,
+      serviceId: item.servicioId,
+    });
+  }
+
+  const principal = pack.items[0];
+  return guardarPedido({
+    product: principal.product,
+    productName: `${pack.nombre}: ${pack.resumen}`,
+    packId: pack.id,
+    quantity: pack.items.reduce((suma, i) => suma + i.cantidad, 0),
+    base: pack.precioClp,
+    comments: null,
+    serviceId: principal.servicioId,
+    costUsd: pack.items.reduce((suma, i) => suma + i.costoUsd, 0),
+    destinos,
+    detalle: ` por el ${pack.nombre} (por separado, ${pack.separadoClp.toLocaleString("es-CL")} CLP)`,
+    input,
+  });
+}
+
+type DatosDeCompra = Pick<
+  CreateOrderInput,
+  "email" | "phone" | "couponCode" | "ip" | "paymentProvider"
+>;
+
+type DestinoNuevo = {
+  link: string;
+  quantity: number;
+  comments: string | null;
+  /** Estos cuatro, solo en los packs: cada parte es de un producto distinto. */
+  productId?: number;
+  label?: string;
+  referenceServiceId?: number;
+  serviceId?: number;
+};
+
+/** Aplica el cupón y guarda el pedido, o retoma el que ya estaba sin pagar. */
+function guardarPedido(pedido: {
+  product: { id: number; provider_service_id: number };
+  productName: string;
+  packId: string | null;
+  quantity: number;
+  /** Precio antes del cupón. */
+  base: number;
+  comments: string | null;
+  serviceId: number;
+  costUsd: number;
+  destinos: DestinoNuevo[];
+  /** Lo que se agrega a "Pedido creado por X CLP" en el historial. */
+  detalle: string;
+  input: DatosDeCompra;
+}): CreateOrderResult {
+  const { product, quantity, base, destinos, input } = pedido;
+
   const coupon = input.couponCode ? applyCoupon(input.couponCode, base) : null;
   // Un cupón que no sirve se dice: antes se ignoraba y el cliente pagaba el
   // precio completo creyendo que llevaba descuento.
@@ -251,9 +409,10 @@ export function createOrder(input: CreateOrderInput): CreateOrderResult {
   const reutilizable = pedidoSinPagarIgual({
     email: input.email,
     productId: product.id,
+    packId: pedido.packId,
     quantity,
-    links,
-    comments: commentLines.length ? commentLines.join("\n") : null,
+    links: destinos.map((d) => d.link),
+    comments: pedido.comments,
   });
   if (reutilizable) {
     const metodo = input.paymentProvider ?? "flow";
@@ -265,11 +424,20 @@ export function createOrder(input: CreateOrderInput): CreateOrderResult {
         WHERE id = ?`,
       [
         amount, coupon?.discountClp ?? 0, coupon?.code ?? null,
-        costUsd(routed.service.rate_usd_per_1000, quantity),
-        routed.service.service_id, metodo, input.phone?.trim() || null,
+        pedido.costUsd,
+        pedido.serviceId, metodo, input.phone?.trim() || null,
         reutilizable.id,
       ],
     );
+    // En un pack cada parte guarda su servicio, y el costo de arriba es de estos.
+    for (const [i, d] of destinos.entries()) {
+      if (!d.productId) continue;
+      run(
+        `UPDATE order_targets SET product_id = ?, reference_service_id = ?, provider_service_id = ?
+          WHERE order_id = ? AND position = ?`,
+        [d.productId, d.referenceServiceId ?? null, d.serviceId ?? null, reutilizable.id, i],
+      );
+    }
     if (coupon && coupon.code !== reutilizable.coupon_code) {
       run("UPDATE coupons SET used = used + 1 WHERE code = ?", [coupon.code]);
     }
@@ -285,28 +453,32 @@ export function createOrder(input: CreateOrderInput): CreateOrderResult {
   const code = uniqueCode();
   const info = run(
     `INSERT INTO orders
-       (code, product_id, product_name, provider_service_id, reference_service_id, quantity,
+       (code, product_id, pack_id, product_name, provider_service_id, reference_service_id, quantity,
         link, comments, email, phone, amount_clp, discount_clp, coupon_code, cost_usd,
         payment_provider, status, payment_status, ip)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', 'pending', ?)`,
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', 'pending', ?)`,
     [
-      code, product.id, product.name, routed.service.service_id, product.provider_service_id,
-      quantity, links[0], commentLines.length ? commentLines.join("\n") : null,
+      code, product.id, pedido.packId, pedido.productName, pedido.serviceId, product.provider_service_id,
+      quantity, destinos[0].link, pedido.comments,
       input.email.trim().toLowerCase(), input.phone?.trim() || null,
       amount, coupon?.discountClp ?? 0, coupon?.code ?? null,
-      costUsd(routed.service.rate_usd_per_1000, quantity),
+      pedido.costUsd,
       input.paymentProvider ?? "flow", input.ip ?? null,
     ],
   );
 
   const order = getOrderById(Number(info.lastInsertRowid))!;
 
-  // Un destino por publicación. Cada uno sale al proveedor por separado.
-  const comentarios = commentLines.length ? commentLines.join("\n") : null;
-  links.forEach((link, i) =>
+  destinos.forEach((d, i) =>
     run(
-      "INSERT INTO order_targets (order_id, position, link, quantity, comments) VALUES (?, ?, ?, ?, ?)",
-      [order.id, i, link, porDestino, comentarios],
+      `INSERT INTO order_targets
+         (order_id, position, link, quantity, comments, product_id, label,
+          reference_service_id, provider_service_id)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        order.id, i, d.link, d.quantity, d.comments, d.productId ?? null, d.label ?? null,
+        d.referenceServiceId ?? null, d.serviceId ?? null,
+      ],
     ),
   );
 
@@ -314,9 +486,7 @@ export function createOrder(input: CreateOrderInput): CreateOrderResult {
     order.id,
     "created",
     `Pedido creado por ${amount.toLocaleString("es-CL")} CLP` +
-      (links.length > 1
-        ? `, repartido entre ${links.length} publicaciones (${porDestino.toLocaleString("es-CL")} en cada una)`
-        : "") +
+      pedido.detalle +
       (order.payment_provider === "transferencia" ? ", a pagar por transferencia." : "."),
   );
   if (coupon) run("UPDATE coupons SET used = used + 1 WHERE code = ?", [coupon.code]);
@@ -331,6 +501,7 @@ export function createOrder(input: CreateOrderInput): CreateOrderResult {
 function pedidoSinPagarIgual(input: {
   email: string;
   productId: number;
+  packId: string | null;
   quantity: number;
   links: string[];
   comments: string | null;
@@ -338,14 +509,14 @@ function pedidoSinPagarIgual(input: {
   const candidatos = all<Order>(
     `SELECT * FROM orders
       WHERE email = ? AND product_id = ? AND quantity = ?
-        AND COALESCE(comments, '') = ?
+        AND COALESCE(comments, '') = ? AND COALESCE(pack_id, '') = ?
         AND payment_status = 'pending' AND reseller_user_id IS NULL
         AND status IN ('pending', 'failed', 'canceled')
         AND created_at > datetime('now', ?)
       ORDER BY id DESC LIMIT 5`,
     [
       input.email.trim().toLowerCase(), input.productId, input.quantity,
-      input.comments ?? "", `-${HORAS_PEDIDO_SIN_PAGAR} hours`,
+      input.comments ?? "", input.packId ?? "", `-${HORAS_PEDIDO_SIN_PAGAR} hours`,
     ],
   );
   const buscados = input.links.join("\n");
@@ -593,7 +764,9 @@ export type SendResult = { ok: true; providerOrderId: number } | { ok: false; er
  * Decide a qué servicio del proveedor se le pide el pedido en el momento del
  * despacho, y deja constancia si cambió respecto de lo elegido al comprar.
  */
-function resolveDispatchService(order: Order): number {
+function resolveDispatchService(order: Order, destino: OrderTarget): number {
+  if (destino.product_id) return resolverParteDePack(order, destino);
+
   const product = order.product_id ? getProductById(order.product_id) : undefined;
   if (!product) return order.provider_service_id;
 
@@ -635,6 +808,52 @@ function resolveDispatchService(order: Order): number {
   return routed.service.service_id;
 }
 
+/** Lo mismo para una parte de un pack: cada una es de un producto distinto. */
+function resolverParteDePack(order: Order, destino: OrderTarget): number {
+  const actual = destino.provider_service_id ?? order.provider_service_id;
+  const product = getProductById(destino.product_id!);
+  if (!product) return actual;
+
+  const routed = pickService(
+    {
+      platform: product.platform,
+      serviceType: product.service_type,
+      quantity: destino.quantity,
+      referenceServiceId: destino.reference_service_id ?? product.provider_service_id,
+      referenceRateUsd: product.rate_usd_per_1000,
+      maxCostRatio: product.max_cost_ratio,
+      variant: product.variant,
+      orderKind: product.order_kind,
+      promisedMinutes: minutosDeEntrega(product),
+    },
+    product.auto_select === 1,
+  );
+  if (!routed || routed.service.service_id === actual) return actual;
+
+  const nuevo = routed.service.service_id;
+  const antes = get<{ rate: number }>(
+    "SELECT rate_usd_per_1000 AS rate FROM provider_services WHERE service_id = ?",
+    [actual],
+  );
+  const diferencia = antes ? costUsd(routed.service.rate_usd_per_1000 - antes.rate, destino.quantity) : 0;
+  run("UPDATE order_targets SET provider_service_id = ? WHERE id = ?", [nuevo, destino.id]);
+  run(
+    `UPDATE orders
+        SET cost_usd = MAX(0, cost_usd + ?), updated_at = datetime('now'),
+            provider_service_id = CASE WHEN ? = 0 THEN ? ELSE provider_service_id END
+      WHERE id = ?`,
+    // La parte principal es la que el pedido muestra como "su" servicio.
+    [diferencia, destino.position, nuevo, order.id],
+  );
+  logEvent(order.id, "routing", `${destino.label}: servicio reasignado al #${nuevo}. ${routed.reason}`);
+  return nuevo;
+}
+
+/** Cómo se nombra una parte del pedido en el historial del panel. */
+function nombreDeDestino(destino: OrderTarget, total: number): string {
+  return destino.label ?? `Publicación ${destino.position + 1} de ${total}`;
+}
+
 /** Envía el pedido al proveedor. Es seguro llamarlo dos veces. */
 export async function sendToProvider(orderId: number): Promise<SendResult> {
   const order = getOrderById(orderId);
@@ -656,31 +875,41 @@ export async function sendToProvider(orderId: number): Promise<SendResult> {
     };
   }
 
-  // Volvemos a elegir el servicio justo antes de enviarlo: entre que el cliente
-  // pagó y este momento el proveedor pudo haber desactivado uno o haber
-  // habilitado otro mejor.
-  const serviceId = resolveDispatchService(order);
-
-  // Cada servicio es de un proveedor, y a ese se le pide, con su número.
-  const { proveedor, remoto } = servicioRemoto(serviceId);
-  const nombre = nombreProveedor(proveedor);
-  if (!providerConfigured(proveedor)) {
-    const message = `Falta configurar la API key de ${nombre}.`;
-    run("UPDATE orders SET provider_error = ?, updated_at = datetime('now') WHERE id = ?", [message, orderId]);
-    logEvent(orderId, "error", message);
-    return { ok: false, error: message };
-  }
-  const cliente = clienteProveedor(proveedor);
-
   // Una publicación, un pedido del proveedor: es la única forma en que sabe
   // entregar. Los que ya salieron no se vuelven a mandar, así que reintentar
   // un pedido a medio despachar solo manda lo que falta.
-  const pendientes = orderTargets(orderId).filter((t) => !t.provider_order_id);
-  const total = orderTargets(orderId).length;
+  const todos = orderTargets(orderId);
+  const pendientes = todos.filter((t) => !t.provider_order_id);
+  const total = todos.length;
   const enviados: number[] = [];
   let fallo: string | null = null;
+  // Sin saldo (o sin clave) el resto de ese proveedor va a fallar igual: no
+  // gastamos más llamadas. Un pack puede tener partes del otro, y esas siguen.
+  const fuera = new Set<ProveedorId>();
+
+  // Volvemos a elegir el servicio justo antes de enviarlo: entre que el cliente
+  // pagó y este momento el proveedor pudo haber desactivado uno o haber
+  // habilitado otro mejor. Repartido entre publicaciones es el mismo para
+  // todas; en un pack, cada parte tiene el suyo.
+  const comun = pendientes[0].product_id ? null : resolveDispatchService(order, pendientes[0]);
 
   for (const destino of pendientes) {
+    const serviceId = comun ?? resolveDispatchService(order, destino);
+    // Cada servicio es de un proveedor, y a ese se le pide, con su número.
+    const { proveedor, remoto } = servicioRemoto(serviceId);
+    const nombre = nombreProveedor(proveedor);
+    if (fuera.has(proveedor)) continue;
+    if (!providerConfigured(proveedor)) {
+      fallo = `Falta configurar la API key de ${nombre}.`;
+      fuera.add(proveedor);
+      run(
+        "UPDATE order_targets SET provider_error = ?, updated_at = datetime('now') WHERE id = ?",
+        [fallo, destino.id],
+      );
+      logEvent(orderId, "error", fallo);
+      continue;
+    }
+    const cliente = clienteProveedor(proveedor);
     try {
       // Los comentarios personalizados van como texto y sin "quantity": el
       // proveedor cuenta las líneas.
@@ -704,7 +933,7 @@ export async function sendToProvider(orderId: number): Promise<SendResult> {
         orderId,
         "sent",
         total > 1
-          ? `Publicación ${destino.position + 1} de ${total} enviada a ${nombre}, ` +
+          ? `${nombreDeDestino(destino, total)}: enviado a ${nombre}, ` +
             `servicio #${remoto} (pedido ${providerOrderId}): ${destino.link}`
           : `Enviado a ${nombre}, servicio #${remoto} (pedido ${providerOrderId}).`,
       );
@@ -718,13 +947,12 @@ export async function sendToProvider(orderId: number): Promise<SendResult> {
       logEvent(
         orderId,
         "error",
-        (total > 1 ? `Publicación ${destino.position + 1} de ${total}: ` : "") +
+        (total > 1 ? `${nombreDeDestino(destino, total)}: ` : "") +
           (isFundsError(message)
             ? `Sin saldo en ${nombre}: ${message}. Se reintenta solo al recargar.`
             : `No se pudo enviar a ${nombre}: ${message}`),
       );
-      // Sin saldo el resto va a fallar igual: no gastamos más llamadas.
-      if (isFundsError(message)) break;
+      if (isFundsError(message)) fuera.add(proveedor);
     }
   }
 
@@ -765,17 +993,21 @@ export function refrescarDesdeDestinos(orderId: number): Order | undefined {
   const enviados = destinos.filter((t) => t.provider_order_id);
   const errores = destinos
     .filter((t) => !t.provider_order_id && t.provider_error)
-    .map((t) => (destinos.length > 1 ? `Publicación ${t.position + 1}: ${t.provider_error}` : t.provider_error!));
+    .map((t) => (destinos.length > 1 ? `${t.label ?? `Publicación ${t.position + 1}`}: ${t.provider_error}` : t.provider_error!));
 
   // Lo que queda por entregar solo se sabe de los que ya salieron; los que no
   // salieron cuentan completos como pendientes.
   const conRemains = enviados.filter((t) => t.remains != null);
   const remains =
     enviados.length && conRemains.length === enviados.length
-      ? conRemains.reduce((sum, t) => sum + (t.remains ?? 0), 0) +
+      ? conRemains.reduce(
+          // Lo que una parte entregó de más no descuenta lo que le falta a otra.
+          (sum, t) => sum + (destinos.length > 1 ? Math.max(0, t.remains ?? 0) : t.remains ?? 0), 0,
+        ) +
         destinos.filter((t) => !t.provider_order_id).reduce((sum, t) => sum + t.quantity, 0)
       : null;
-  const startCount = conRemains.length
+  // En un pack no se suma: serían seguidores con visualizaciones.
+  const startCount = conRemains.length && !order.pack_id
     ? enviados.reduce((sum, t) => sum + (t.start_count ?? 0), 0)
     : null;
 
@@ -842,6 +1074,28 @@ export function pedidoEnProveedor(
   return { cliente: clienteProveedor(proveedor), providerOrderId: fila.provider_order_id };
 }
 
+/** Todas las partes en curso de un pedido ya enviado, para cancelarlas juntas. */
+export function partesEnProveedor(
+  orderId: number,
+): { cliente: ClienteProveedor; providerOrderId: number }[] {
+  const abiertas = all<{ provider_order_id: number; service_id: number }>(
+    `SELECT t.provider_order_id, COALESCE(t.provider_service_id, o.provider_service_id) AS service_id
+       FROM order_targets t JOIN orders o ON o.id = t.order_id
+      WHERE t.order_id = ? AND t.provider_order_id IS NOT NULL
+        AND t.status NOT IN ('completed', 'canceled', 'refunded')
+      ORDER BY t.position, t.id`,
+    [orderId],
+  );
+  if (!abiertas.length) {
+    const unico = pedidoEnProveedor(orderId);
+    return unico ? [unico] : [];
+  }
+  return abiertas.map((p) => ({
+    cliente: clienteProveedor(servicioRemoto(p.service_id).proveedor),
+    providerOrderId: p.provider_order_id,
+  }));
+}
+
 /** ¿El proveedor rechazó el pedido por falta de saldo? */
 export function isFundsError(message: string): boolean {
   return /not enough funds|insufficient|balance|saldo|fondos/i.test(message);
@@ -883,13 +1137,14 @@ export async function retryUndispatched(limit = 25): Promise<{ intentados: numbe
 
   for (const order of pending) {
     const { proveedor } = servicioRemoto(order.provider_service_id);
-    if (sinSaldo.has(proveedor)) continue;
+    // Un pack puede tener partes de otro proveedor: se intenta siempre.
+    if (sinSaldo.has(proveedor) && !order.pack_id) continue;
     const result = await sendToProvider(order.id);
     if (result.ok) {
       enviados++;
       continue;
     }
-    if (isFundsError(result.error)) sinSaldo.add(proveedor);
+    if (isFundsError(result.error) && !order.pack_id) sinSaldo.add(proveedor);
   }
   return { intentados: pending.length, enviados };
 }

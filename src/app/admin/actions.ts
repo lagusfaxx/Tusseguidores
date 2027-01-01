@@ -17,6 +17,7 @@ import {
 import {
   sendToProvider, setStatus, setStatusManual, markDispatchedManually, syncOpenOrders, logEvent,
   markPaid, retryUndispatched, ensureTargets, getOrderById, pedidoEnProveedor,
+  corregirEnlacesDePack, partesEnProveedor,
 } from "@/lib/orders";
 import { separarDestinos } from "@/lib/targets";
 import { sanitizeHtml, slugify } from "@/lib/utils";
@@ -98,7 +99,7 @@ const SETTING_KEYS = [
   "site_name", "site_domain", "site_url", "site_tagline", "site_description",
   "contact_email", "contact_whatsapp",
   "usd_clp", "margin_percent", "price_rounding", "min_price_clp", "margin_reference",
-  "auto_levels",
+  "auto_levels", "packs_discount_percent",
   "provider_url", "provider_key", "auto_send_to_provider", "low_balance_usd",
   "jap_url", "jap_key",
   "email_enabled", "resend_api_key", "email_from", "email_reply_to", "email_admin",
@@ -142,7 +143,7 @@ export async function saveSettings(_prev: ActionState, formData: FormData): Prom
     "auto_send_to_provider", "flow_sandbox", "orders_enabled", "auto_seo_text", "transfer_enabled",
     "auto_levels", "email_enabled", "email_admin_alerts", "email_admin_new_orders",
     "reseller_enabled", "rating_enabled", "auto_mantenimiento", "ia_tickets_enabled",
-    "email_pago_recordatorio", "trial_enabled",
+    "email_pago_recordatorio", "trial_enabled", "packs_enabled",
   ]) {
     values[flag] = formData.get(flag) ? "1" : "0";
   }
@@ -569,11 +570,11 @@ export async function orderAction(formData: FormData) {
         }
       }
     } else if (action === "cancel") {
-      const enviado = pedidoEnProveedor(id);
-      if (enviado) {
+      // Un pack o un pedido repartido son varios pedidos: se cancelan todos.
+      for (const enviado of partesEnProveedor(id)) {
         try {
           await enviado.cliente.cancel([enviado.providerOrderId]);
-          logEvent(id, "cancel", `Cancelación solicitada a ${enviado.cliente.nombre}.`);
+          logEvent(id, "cancel", `Cancelación del pedido ${enviado.providerOrderId} solicitada a ${enviado.cliente.nombre}.`);
         } catch (error) {
           logEvent(id, "error", `No se pudo cancelar: ${(error as Error).message}`);
         }
@@ -633,6 +634,13 @@ export async function editarDestino(formData: FormData) {
     if (!links.length) throw new Error("Escribe el nuevo destino.");
 
     const completo = getOrderById(id)!;
+    if (completo.pack_id) {
+      const cambio = corregirEnlacesDePack(completo, links);
+      if (!cambio.ok) throw new Error(cambio.error);
+      logEvent(id, "info", `Destino corregido desde el panel: ${cambio.antes.join(", ")} → ${cambio.links.join(", ")}`);
+      revalidatePath(`/admin/pedidos/${id}`);
+      return;
+    }
     const destinos = ensureTargets(completo);
     if (links.length !== destinos.length) {
       throw new Error(

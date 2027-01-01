@@ -3,7 +3,9 @@ import Link from "next/link";
 import type { Metadata } from "next";
 import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
+import { PackCard } from "@/components/pack-card";
 import { ProductCard } from "@/components/product-card";
+import { packsDeRed } from "@/lib/packs";
 import { BandaRed } from "@/components/banda-red";
 import { getPlatformsWithProducts, getProductsByPlatform, groupByServiceType } from "@/lib/catalog";
 import { platformLabel, serviceTypeLabel } from "@/lib/labels";
@@ -69,6 +71,9 @@ export default async function PlatformPage({ params }: Params) {
   // El orden lo pone la tienda (seguidores primero, no lo que devuelva la base)
   // y dentro de cada categoría los productos van por nivel y precio.
   const grupos = groupByServiceType(products);
+  // En teléfono solo se ve el recomendado: los servicios no pueden quedar
+  // tres tarjetas más abajo.
+  const packs = packsDeRed(platform);
 
   return (
     <>
@@ -103,6 +108,16 @@ export default async function PlatformPage({ params }: Params) {
                 </a>
               ))}
             </nav>
+          ) : null}
+
+          {packs.length ? (
+            <section aria-label={`Packs para ${label}`} className="mt-7 grid gap-3 sm:grid-cols-2 sm:gap-5 lg:grid-cols-3">
+              {packs.map((pack) => (
+                <div key={pack.id} className={pack.popular ? "" : "hidden sm:block"}>
+                  <PackCard pack={pack} />
+                </div>
+              ))}
+            </section>
           ) : null}
 
           {grupos.map(({ serviceType, items }) => {

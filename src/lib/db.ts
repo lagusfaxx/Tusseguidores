@@ -79,6 +79,11 @@ function migrate(database: Database.Database) {
     // Segundo proveedor: de quién es cada servicio y su número en esa API.
     ["provider_services", "provider", "TEXT NOT NULL DEFAULT 'honestsmm'"],
     ["provider_services", "remote_id", "INTEGER"],
+    // Packs: un pedido con varios productos. Cada destino sabe el suyo.
+    ["orders", "pack_id", "TEXT"],
+    ["order_targets", "product_id", "INTEGER"],
+    ["order_targets", "label", "TEXT"],
+    ["order_targets", "reference_service_id", "INTEGER"],
   ];
 
   const added: string[] = [];

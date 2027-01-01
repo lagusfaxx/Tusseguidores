@@ -158,6 +158,11 @@ export function SettingsForm({
             checked={settings.auto_levels === "1"}
             hint="Cada vez que se sincroniza el catálogo, la tienda vuelve a elegir el servicio económico, el estándar y el premium de cada producto. Si el proveedor da de baja uno, entra solo el mejor que quede."
           />
+          <Check label="Ofrecer packs" name="packs_enabled" checked={settings.packs_enabled === "1"}
+            hint="Varios servicios de la misma red en una sola compra (seguidores + me gusta + visualizaciones). Salen en la portada, en cada red, en las fichas y en /packs." />
+          <Field label="Descuento de los packs (%)" name="packs_discount_percent" type="number"
+            value={settings.packs_discount_percent}
+            hint="Sobre lo que cuestan las partes por separado. Se limita a 40% y nunca deja el precio bajo 1,5 veces el costo." />
         </Section>
 
         <Section title="Proveedor (honestsmm)">

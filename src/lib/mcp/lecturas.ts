@@ -166,6 +166,7 @@ export function fichaDePedido(code: string) {
     },
     destinos: orderTargets(order.id).map((t) => ({
       posicion: t.position,
+      parte: t.label ?? undefined,
       link: t.link,
       cantidad: t.quantity,
       estado: t.status,

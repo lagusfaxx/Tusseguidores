@@ -2,6 +2,7 @@ import Link from "next/link";
 import { getPlatformsWithProducts } from "@/lib/catalog";
 import { getSettings, getBoolSetting } from "@/lib/settings";
 import { platformAccent, platformLabel, sortPlatforms } from "@/lib/labels";
+import { hayPacks } from "@/lib/packs";
 import { pruebaDisponible } from "@/lib/prueba";
 import { LogoMarca } from "./logo";
 import { HeaderNav } from "./header-nav";
@@ -29,6 +30,7 @@ export function SiteHeader() {
           redes={redes}
           mayorista={getBoolSetting("reseller_enabled", true)}
           prueba={pruebaDisponible()}
+          packs={hayPacks()}
         />
       </div>
       <span className="sr-only">{settings.site_tagline}</span>

@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { StatusBadge } from "@/components/order-status";
-import { getOrderById, getOrderEvents, orderTargets, ORDER_STATUS_LABEL } from "@/lib/orders";
+import { enlacesDePack, getOrderById, getOrderEvents, orderTargets, ORDER_STATUS_LABEL } from "@/lib/orders";
 import { orderAction, reembolsarPedido, editarDestino } from "@/app/admin/actions";
 import { formatClp, formatNumber, pricingContext } from "@/lib/pricing";
 import { formatDateCl } from "@/lib/utils";
@@ -31,8 +31,12 @@ export default async function AdminOrderDetail({
     : [{
         id: 0, link: order.link, quantity: order.quantity,
         provider_order_id: order.provider_order_id, provider_status: order.provider_status,
-        provider_error: order.provider_error, status: order.status,
+        provider_error: order.provider_error, status: order.status, label: null,
       }];
+  // En un pack varias partes comparten enlace: se corrige uno por tipo.
+  const enlaces = order.pack_id
+    ? enlacesDePack(guardados).map((e) => e.link)
+    : destinos.map((d) => d.link);
   const ctx = pricingContext();
   const service = get<{ clean_name: string; rate_usd_per_1000: number; provider_enabled: number }>(
     "SELECT clean_name, rate_usd_per_1000, provider_enabled FROM provider_services WHERE service_id = ?",
@@ -99,7 +103,7 @@ export default async function AdminOrderDetail({
               </div>
               <div className="sm:col-span-2">
                 <dt className="text-ink-400">
-                  {destinos.length > 1
+                  {order.pack_id ? `Partes del pack (${destinos.length})` : destinos.length > 1
                     ? `Destinos · ${destinos.length} publicaciones, ${formatNumber(destinos[0].quantity)} en cada una`
                     : "Destino"}
                 </dt>
@@ -108,6 +112,7 @@ export default async function AdminOrderDetail({
                 <dd className="space-y-1.5">
                   {destinos.map((destino) => (
                     <div key={destino.id} className="break-all font-mono text-xs">
+                      {destino.label ? <span className="mr-2 font-sans font-semibold">{destino.label}</span> : null}
                       <a
                         href={destino.link}
                         target="_blank"
@@ -133,17 +138,17 @@ export default async function AdminOrderDetail({
                 {!order.provider_order_id && !order.manual_dispatch_at ? (
                   <form action={editarDestino} className="mt-2 flex flex-wrap gap-2">
                     <input type="hidden" name="order_id" value={order.id} />
-                    {destinos.length > 1 ? (
+                    {enlaces.length > 1 ? (
                       <textarea
                         name="link"
-                        rows={Math.min(8, destinos.length + 1)}
-                        defaultValue={destinos.map((d) => d.link).join("\n")}
+                        rows={Math.min(8, enlaces.length + 1)}
+                        defaultValue={enlaces.join("\n")}
                         className="field min-w-0 flex-1 font-mono text-xs"
                       />
                     ) : (
                       <input
                         name="link"
-                        defaultValue={destinos[0]?.link ?? order.link}
+                        defaultValue={enlaces[0] ?? order.link}
                         className="field min-w-0 flex-1 font-mono text-xs"
                       />
                     )}
