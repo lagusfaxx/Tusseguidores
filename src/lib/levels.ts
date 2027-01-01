@@ -1,5 +1,5 @@
 import { all } from "./db";
-import { overallScore, ROUTABLE_GEOS } from "./quality.mjs";
+import { overallScore, routingScore, ROUTABLE_GEOS } from "./quality.mjs";
 import { autoPriceClp, formatDuration, pricingContext } from "./pricing";
 import { LEVELS, levelDef, levelOrder, type LevelDef, type LevelId } from "./level-defs";
 import { proveedorDeRed } from "./proveedor-por-red";
@@ -105,35 +105,15 @@ export function nivelesDeOferta(
   );
   if (!pool.length) return [];
 
-  const porPrecio = [...pool].sort((a, b) => a.rate_usd_per_1000 - b.rate_usd_per_1000);
-  const premium = [...pool].sort(
-    (a, b) => b.score - a.score || a.rate_usd_per_1000 - b.rate_usd_per_1000,
-  )[0];
-  const economico = porPrecio[0];
-
-  // El intermedio se busca entre los dos extremos y se queda con el que más
-  // calidad da por dólar: es el que de verdad merece llamarse "estándar".
-  const medio = porPrecio
-    .filter(
-      (s) =>
-        s.service_id !== premium.service_id &&
-        s.service_id !== economico.service_id &&
-        s.rate_usd_per_1000 > economico.rate_usd_per_1000 &&
-        s.rate_usd_per_1000 < premium.rate_usd_per_1000,
-    )
-    .sort((a, b) => b.score / Math.sqrt(b.rate_usd_per_1000) - a.score / Math.sqrt(a.rate_usd_per_1000))[0];
-
-  const elegidos: { level: LevelDef; service: Candidate }[] = [];
-  const vistos = new Set<number>();
-  const agregar = (id: LevelId, service: Candidate | undefined) => {
-    if (!service || vistos.has(service.service_id)) return;
-    vistos.add(service.service_id);
-    elegidos.push({ level: levelDef(id) as LevelDef, service });
-  };
-
-  agregar("economico", economico);
-  agregar("estandar", medio);
-  agregar("premium", premium);
+  // Qué niveles existen lo decide el catálogo; el historial de entregas solo
+  // elige qué servicio va debajo de cada uno. Un nivel que aparece o desaparece
+  // es una ficha que se publica o se baja, y esas direcciones están en Google.
+  const base = elegirTrio(pool, (s) => s.score, 0);
+  const conHistorial = elegirTrio(pool, routingScore, MIN_FIABILIDAD);
+  const mismosNiveles =
+    base.length === conHistorial.length &&
+    base.every((b) => conHistorial.some((c) => c.level.id === b.level.id));
+  const elegidos = base.length > 1 && mismosNiveles ? conHistorial : cambiarIncumplidores(base, pool);
 
   // Con un solo servicio no hay niveles que comparar: queda el estándar solo.
   if (elegidos.length === 1) {
@@ -148,6 +128,88 @@ export function nivelesDeOferta(
       elegidos.filter((_, j) => j !== i).map((otro) => ({ level: otro.level, service: otro.service })),
     ),
   }));
+}
+
+/** Por debajo de este cumplimiento, el más barato no vale lo que ahorra. */
+const MIN_FIABILIDAD = 60;
+
+/**
+ * Deja los mismos niveles y cambia solo los servicios que no están cumpliendo,
+ * cada uno por el mejor que quepa entre los precios de sus vecinos.
+ */
+function cambiarIncumplidores(
+  base: { level: LevelDef; service: Candidate }[],
+  pool: Candidate[],
+): { level: LevelDef; service: Candidate }[] {
+  const orden = [...base].sort((a, b) => a.service.rate_usd_per_1000 - b.service.rate_usd_per_1000);
+  for (let i = 0; i < orden.length; i++) {
+    const actual = orden[i].service;
+    if (actual.reliability >= MIN_FIABILIDAD) continue;
+    const desde = Math.max(orden[i - 1]?.service.rate_usd_per_1000 ?? 0, actual.rate_usd_per_1000 / 2);
+    const hasta = Math.min(
+      orden[i + 1]?.service.rate_usd_per_1000 ?? Infinity,
+      actual.rate_usd_per_1000 * 1.6,
+    );
+    const mejor = pool
+      .filter(
+        (s) =>
+          s.reliability >= MIN_FIABILIDAD &&
+          s.rate_usd_per_1000 > desde &&
+          s.rate_usd_per_1000 < hasta &&
+          !orden.some((o) => o.service.service_id === s.service_id),
+      )
+      .sort((a, b) => routingScore(b) - routingScore(a))[0];
+    if (mejor) orden[i] = { level: orden[i].level, service: mejor };
+  }
+  return orden;
+}
+
+function elegirTrio(
+  pool: Candidate[],
+  puntaje: (s: Candidate) => number,
+  minimo: number,
+): { level: LevelDef; service: Candidate }[] {
+  const porPrecio = [...pool].sort((a, b) => a.rate_usd_per_1000 - b.rate_usd_per_1000);
+  const premium = [...pool].sort(
+    (a, b) => puntaje(b) - puntaje(a) || a.rate_usd_per_1000 - b.rate_usd_per_1000,
+  )[0];
+  // El más barato, salvo que no esté cumpliendo y haya otro que sí por un
+  // costo parecido.
+  const masBarato = porPrecio[0];
+  const economico =
+    porPrecio.find(
+      (s) =>
+        s.reliability >= minimo && s.rate_usd_per_1000 <= masBarato.rate_usd_per_1000 * 2,
+    ) ?? masBarato;
+
+  // El intermedio se busca entre los dos extremos y se queda con el que más
+  // calidad da por dólar: es el que de verdad merece llamarse "estándar".
+  const medio = porPrecio
+    .filter(
+      (s) =>
+        s.service_id !== premium.service_id &&
+        s.service_id !== economico.service_id &&
+        s.rate_usd_per_1000 > economico.rate_usd_per_1000 &&
+        s.rate_usd_per_1000 < premium.rate_usd_per_1000,
+    )
+    .sort(
+      (a, b) =>
+        puntaje(b) / Math.sqrt(b.rate_usd_per_1000) - puntaje(a) / Math.sqrt(a.rate_usd_per_1000),
+    )[0];
+
+  const elegidos: { level: LevelDef; service: Candidate }[] = [];
+  const vistos = new Set<number>();
+  const agregar = (id: LevelId, service: Candidate | undefined) => {
+    if (!service || vistos.has(service.service_id)) return;
+    vistos.add(service.service_id);
+    elegidos.push({ level: levelDef(id) as LevelDef, service });
+  };
+
+  agregar("economico", economico);
+  agregar("estandar", medio);
+  agregar("premium", premium);
+
+  return elegidos;
 }
 
 function retencionTexto(score: number): string {

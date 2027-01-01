@@ -22,6 +22,12 @@ export type ProviderService = {
   start_minutes: number | null;
   drop_score: number;
   speed_score: number;
+  /** 0-100: qué parte de lo que le pedimos ha entregado. 85 = sin historial. */
+  reliability: number;
+  /** Velocidad corregida con las entregas reales. NULL = sin medir. */
+  route_speed: number | null;
+  real_minutes: number | null;
+  real_orders: number;
   geo: string;
   variant: string;
   order_kind: string;
@@ -83,6 +89,10 @@ export type OrderTarget = {
   link: string;
   quantity: number;
   comments: string | null;
+  /** Solo en los packs: el producto de esta parte y su nombre para el cliente. */
+  product_id: number | null;
+  label: string | null;
+  reference_service_id: number | null;
   provider_service_id: number | null;
   provider_order_id: number | null;
   provider_status: string | null;
@@ -116,6 +126,8 @@ export type Order = {
   id: number;
   code: string;
   product_id: number | null;
+  /** Id del pack (ver lib/packs.ts) o null si es un solo producto. */
+  pack_id: string | null;
   product_name: string;
   provider_service_id: number;
   reference_service_id: number | null;

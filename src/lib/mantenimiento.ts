@@ -3,6 +3,7 @@ import { get, rescoreServices } from "./db";
 import { getBoolSetting, getNumberSetting, invalidateSettings, setSettings } from "./settings";
 import { anularSinPagar, pedidosParaRecordarPago, retryUndispatched, syncOpenOrders } from "./orders";
 import { notificarRecordatorioPago } from "./notify";
+import { medirServicios } from "./rendimiento";
 import { publicarNiveles, refrescarEtiquetasDeEntrega } from "./autolevels";
 import { resumirSincronizacion, sincronizarProveedores } from "./catalog-sync";
 import { algunProveedorConfigurado, refreshBalances } from "./provider";
@@ -102,6 +103,10 @@ async function pasada(forzarCatalogo: boolean): Promise<ResultadoMantenimiento> 
       resultado.calidad = { servicios: rescoreServices(), etiquetas: refrescarEtiquetasDeEntrega() };
     }
   }
+
+  // Con los estados recién actualizados: un servicio que se trabó hoy pierde
+  // puntaje hoy, no en la próxima bajada del catálogo.
+  medirServicios();
 
   // Los niveles se reacomodan en cada pasada, como hacía el cron: si un
   // servicio se dio de baja, entra el mejor que quede sin esperar seis horas.

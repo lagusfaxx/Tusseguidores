@@ -2,12 +2,12 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { ensureTargets, getOrderByCode, logEvent } from "@/lib/orders";
+import { corregirEnlacesDePack, ensureTargets, getOrderByCode, logEvent } from "@/lib/orders";
 import { puedeCorregirDestino } from "@/lib/order-tracking";
 import { reposicionDelPedido, reposicionYaPedida } from "@/lib/refill";
 import { crearTicket, agregarMensaje, ticketDePedido, puedeEscribir } from "@/lib/tickets";
 import { devolucionDisponible, REDES_DEVOLUCION, type RedDevolucion } from "@/lib/devoluciones";
-import type { Ticket } from "@/lib/types";
+import type { Order, Ticket } from "@/lib/types";
 import { avisarAdmin, notificarTransferenciaPendiente } from "@/lib/notify";
 import { trasMensajeDelCliente } from "@/lib/ia-tickets";
 import { abrirPagoFlow } from "@/lib/checkout";
@@ -48,6 +48,35 @@ export async function corregirDestino(_prev: PedidoState, formData: FormData): P
   const crudos = separarDestinos(String(formData.get("link") ?? ""));
   if (!crudos.length) return { error: "Escribe el enlace o usuario correcto." };
 
+  const cambio = order.pack_id ? corregirEnlacesDePack(order, crudos) : corregirEnlaces(order, crudos);
+  if (!cambio.ok) return { error: cambio.error };
+  const { antes, links } = cambio;
+  if (antes.join("\n") === links.join("\n")) {
+    return { ok: "Ese es el destino que ya tenías guardado." };
+  }
+
+  logEvent(
+    order.id,
+    "info",
+    `El cliente corrigió el destino: ${antes.join(", ")} → ${links.join(", ")}`,
+  );
+
+  await avisarAdmin(
+    `Destino corregido · ${order.code}`,
+    `<p>El cliente cambió el destino de su pedido <strong>${order.code}</strong>.</p>` +
+      `<p>Antes: ${antes.join("<br>")}<br><br>Ahora: ${links.join("<br>")}</p>` +
+      `<p><a href="${absoluteUrl(`/admin/pedidos/${order.id}`)}">Ver el pedido</a></p>`,
+    `El cliente corrigió el destino de ${order.code}: ${antes.join(", ")} -> ${links.join(", ")}`,
+  );
+
+  revalidatePath(`/pedido/${order.code}`);
+  return { ok: links.length > 1 ? "Destinos actualizados." : "Destino actualizado." };
+}
+
+function corregirEnlaces(
+  order: Order,
+  crudos: string[],
+): { ok: true; antes: string[]; links: string[] } | { ok: false; error: string } {
   const producto = order.product_id
     ? get<{ platform: string; service_type: string }>(
         "SELECT platform, service_type FROM products WHERE id = ?",
@@ -67,12 +96,13 @@ export async function corregirDestino(_prev: PedidoState, formData: FormData): P
     producto?.service_type ?? "",
     servicio?.order_kind ?? "",
   );
-  if (!revision.ok) return { error: revision.error };
+  if (!revision.ok) return { ok: false, error: revision.error };
   const links = revision.links;
 
   const destinos = ensureTargets(order);
   if (links.length !== destinos.length) {
     return {
+      ok: false,
       error:
         destinos.length > 1
           ? `Este pedido va a ${destinos.length} publicaciones: deja ${destinos.length} enlaces, uno por línea. Para cambiar la cantidad, escríbenos.`
@@ -81,30 +111,11 @@ export async function corregirDestino(_prev: PedidoState, formData: FormData): P
   }
 
   const antes = destinos.map((d) => d.link);
-  if (antes.join("\n") === links.join("\n")) {
-    return { ok: "Ese es el destino que ya tenías guardado." };
-  }
-
   destinos.forEach((destino, i) =>
     run("UPDATE order_targets SET link = ?, updated_at = datetime('now') WHERE id = ?", [links[i], destino.id]),
   );
   run("UPDATE orders SET link = ?, updated_at = datetime('now') WHERE id = ?", [links[0], order.id]);
-  logEvent(
-    order.id,
-    "info",
-    `El cliente corrigió el destino: ${antes.join(", ")} → ${links.join(", ")}`,
-  );
-
-  await avisarAdmin(
-    `Destino corregido · ${order.code}`,
-    `<p>El cliente cambió el destino de su pedido <strong>${order.code}</strong>.</p>` +
-      `<p>Antes: ${antes.join("<br>")}<br><br>Ahora: ${links.join("<br>")}</p>` +
-      `<p><a href="${absoluteUrl(`/admin/pedidos/${order.id}`)}">Ver el pedido</a></p>`,
-    `El cliente corrigió el destino de ${order.code}: ${antes.join(", ")} -> ${links.join(", ")}`,
-  );
-
-  revalidatePath(`/pedido/${order.code}`);
-  return { ok: links.length > 1 ? "Destinos actualizados." : "Destino actualizado." };
+  return { ok: true, antes, links };
 }
 
 /** Abrir el ticket del pedido. Si ya existe, el mensaje se suma a ese. */

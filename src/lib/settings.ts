@@ -27,6 +27,11 @@ export const DEFAULT_SETTINGS: SettingsMap = {
   // en cada sincronización con el proveedor.
   auto_levels: "1",
 
+  // Packs: varios servicios de una red en una sola compra. El descuento es
+  // sobre lo que cuestan las partes por separado. Ver lib/packs.ts.
+  packs_enabled: "1",
+  packs_discount_percent: "12",
+
   // Proveedor
   provider_url: "https://honestsmm.com/api/v2",
   provider_key: "",

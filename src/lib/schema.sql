@@ -39,6 +39,12 @@ CREATE TABLE IF NOT EXISTS provider_services (
   start_minutes        INTEGER,
   drop_score           INTEGER NOT NULL DEFAULT 50,
   speed_score          INTEGER NOT NULL DEFAULT 50,
+  -- Cómo ha entregado de verdad con nuestros pedidos (ver rendimiento.ts).
+  -- Con esto se corrige lo que promete el nombre al elegir servicio.
+  reliability          INTEGER NOT NULL DEFAULT 85,
+  route_speed          INTEGER,
+  real_minutes         INTEGER,
+  real_orders          INTEGER NOT NULL DEFAULT 0,
   -- Región a la que apunta el servicio y subtipo dentro de su categoría.
   -- Se usan para no enrutar un producto a algo que no le corresponde.
   geo                  TEXT    NOT NULL DEFAULT 'global',
@@ -160,6 +166,7 @@ CREATE TABLE IF NOT EXISTS orders (
   code                TEXT    NOT NULL UNIQUE,
   product_id          INTEGER REFERENCES products(id),
   product_name        TEXT    NOT NULL,
+  pack_id             TEXT,                -- pack comprado; vacío = un solo producto
   provider_service_id INTEGER NOT NULL,   -- servicio al que se envió de verdad
   reference_service_id INTEGER,            -- servicio con el que se calculó el precio
   quantity            INTEGER NOT NULL,
@@ -226,6 +233,10 @@ CREATE TABLE IF NOT EXISTS order_targets (
   link              TEXT    NOT NULL,
   quantity          INTEGER NOT NULL,
   comments          TEXT,
+  -- Solo en los packs: qué producto es esta parte y cómo se le llama al cliente.
+  product_id        INTEGER,
+  label             TEXT,
+  reference_service_id INTEGER,
   provider_service_id INTEGER,
   provider_order_id INTEGER,
   provider_status   TEXT,

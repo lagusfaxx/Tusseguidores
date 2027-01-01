@@ -3,10 +3,12 @@ import Link from "next/link";
 import type { Metadata } from "next";
 import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
+import { PackCard } from "@/components/pack-card";
 import { ProductCard } from "@/components/product-card";
-import { PlatformIcon } from "@/components/icons";
+import { packsDeRed } from "@/lib/packs";
+import { BandaRed } from "@/components/banda-red";
 import { getPlatformsWithProducts, getProductsByPlatform, groupByServiceType } from "@/lib/catalog";
-import { platformAccent, platformLabel, serviceTypeLabel } from "@/lib/labels";
+import { platformLabel, serviceTypeLabel } from "@/lib/labels";
 import { breadcrumbLd, buildMetadata, faqLd, jsonLd } from "@/lib/seo";
 import { textoDeRed } from "@/lib/seo-text";
 import { getSetting, getBoolSetting } from "@/lib/settings";
@@ -69,6 +71,9 @@ export default async function PlatformPage({ params }: Params) {
   // El orden lo pone la tienda (seguidores primero, no lo que devuelva la base)
   // y dentro de cada categoría los productos van por nivel y precio.
   const grupos = groupByServiceType(products);
+  // En teléfono solo se ve el recomendado: los servicios no pueden quedar
+  // tres tarjetas más abajo.
+  const packs = packsDeRed(platform);
 
   return (
     <>
@@ -81,19 +86,14 @@ export default async function PlatformPage({ params }: Params) {
             <span className="text-ink-200">{label}</span>
           </nav>
 
-          <div className="mt-5 flex items-start gap-3 sm:gap-4">
-            <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-white/8 sm:h-14 sm:w-14 sm:rounded-2xl" style={{ color: platformAccent(platform) }}>
-              <PlatformIcon slug={platform} className="h-6 w-6 sm:h-7 sm:w-7" />
-            </span>
-            <div>
+          <BandaRed red={platform} tipo={grupos[0]?.serviceType ?? "seguidores"}>
               <h1 className="text-2xl font-extrabold tracking-tight sm:text-3xl lg:text-4xl">
                 Comprar seguidores {label}
               </h1>
               <p className="mt-2 max-w-2xl text-sm leading-relaxed text-ink-200 sm:text-base">
                 {INTRO[platform] ?? `Servicios para ${label} con entrega automática y precios en pesos chilenos.`}
               </p>
-            </div>
-          </div>
+          </BandaRed>
 
           {grupos.length > 1 ? (
             <nav aria-label="Categorías" className="mt-6 flex flex-wrap gap-2">
@@ -108,6 +108,16 @@ export default async function PlatformPage({ params }: Params) {
                 </a>
               ))}
             </nav>
+          ) : null}
+
+          {packs.length ? (
+            <section aria-label={`Packs para ${label}`} className="mt-7 grid gap-3 sm:grid-cols-2 sm:gap-5 lg:grid-cols-3">
+              {packs.map((pack) => (
+                <div key={pack.id} className={pack.popular ? "" : "hidden sm:block"}>
+                  <PackCard pack={pack} />
+                </div>
+              ))}
+            </section>
           ) : null}
 
           {grupos.map(({ serviceType, items }) => {
@@ -145,7 +155,7 @@ export default async function PlatformPage({ params }: Params) {
                     ))}
                   </div>
                 ) : (
-                  <div className="mt-4 grid gap-3 sm:mt-5 sm:grid-cols-2 sm:gap-5 lg:grid-cols-4">
+                  <div className={`mt-4 grid gap-3 sm:mt-5 sm:grid-cols-2 sm:gap-5 ${items.length === 3 ? "lg:grid-cols-3" : "lg:grid-cols-4"}`}>
                     {visibles.map((product) => (
                       <ProductCard key={product.id} product={product} />
                     ))}

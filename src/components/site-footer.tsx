@@ -3,6 +3,7 @@ import { getPlatformsWithProducts } from "@/lib/catalog";
 import { getSettings, getBoolSetting } from "@/lib/settings";
 import { platformLabel, sortPlatforms } from "@/lib/labels";
 import { pruebaDisponible } from "@/lib/prueba";
+import { LogoMarca } from "./logo";
 
 export function SiteFooter() {
   const s = getSettings();
@@ -14,9 +15,7 @@ export function SiteFooter() {
       <div className="mx-auto grid max-w-6xl gap-8 px-4 py-10 sm:grid-cols-2 sm:gap-10 sm:py-14 lg:grid-cols-4">
         <div>
           <div className="flex items-center gap-2 font-extrabold">
-            <span className="grid h-8 w-8 place-items-center rounded-lg bg-lime-400 text-sm text-ink-950">
-              TS
-            </span>
+            <LogoMarca className="h-8 w-8" />
             <span className="font-display text-[18px]">Tus<span className="text-lime-400">Seguidores</span></span>
           </div>
           <p className="mt-4 text-sm leading-relaxed text-ink-400">{s.site_tagline}.</p>

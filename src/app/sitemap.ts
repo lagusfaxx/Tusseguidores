@@ -1,5 +1,6 @@
 import type { MetadataRoute } from "next";
 import { all } from "@/lib/db";
+import { packsDisponibles } from "@/lib/packs";
 import { siteUrl } from "@/lib/seo";
 
 export const dynamic = "force-dynamic";
@@ -15,6 +16,10 @@ export default function sitemap(): MetadataRoute.Sitemap {
     { url: `${base}/terminos`, lastModified: now, changeFrequency: "yearly", priority: 0.3 },
     { url: `${base}/privacidad`, lastModified: now, changeFrequency: "yearly", priority: 0.3 },
   ];
+
+  if (packsDisponibles().length) {
+    staticPages.push({ url: `${base}/packs`, lastModified: now, changeFrequency: "weekly", priority: 0.8 });
+  }
 
   const platforms = all<{ platform: string }>(
     `SELECT DISTINCT p.platform FROM products p

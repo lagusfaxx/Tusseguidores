@@ -1,0 +1,44 @@
+<!doctype html><meta charset="utf-8">
+<style>
+@font-face{font-family:B;src:url(../../src/app/fonts/bricolage-grotesque.woff2);font-weight:200 800}
+*{box-sizing:border-box;margin:0}
+body{width:620px;height:600px;background:transparent;font-family:B,system-ui;color:#fff;overflow:hidden}
+#a{position:relative;width:620px;height:600px}
+.halo{position:absolute;border-radius:50%;filter:blur(50px)}
+.tel{position:absolute;left:170px;top:22px;width:276px;height:556px;border-radius:48px;padding:9px;transform:rotate(5deg);
+ background:linear-gradient(145deg,#6a668c,#23212f 30%,#15141d 70%,#565273);box-shadow:0 40px 60px -22px rgba(0,0,0,.75)}
+.pan{width:100%;height:100%;border-radius:40px;background:#100f19;overflow:hidden;position:relative}
+.isla{position:absolute;left:50%;top:10px;width:78px;height:21px;border-radius:12px;background:#000;transform:translateX(-50%);z-index:3}
+.port{height:128px;background:linear-gradient(120deg,#ff9a3d,#f0296b 40%,#a82bc4 72%,#4b4fe0)}
+.ava{position:absolute;left:50%;top:84px;width:88px;height:88px;margin-left:-44px;border-radius:50%;background:#c4ff45;border:5px solid #100f19;display:grid;place-items:center;overflow:hidden}
+.b{background:#2c2940;border-radius:6px;height:10px;margin:0 auto}
+.nums{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:0 18px;margin-top:16px}
+.nums div{height:46px;border-radius:13px;background:#1c1a2a;display:grid;place-items:center}
+.sig{margin:13px 18px 0;height:38px;border-radius:13px;background:#c4ff45;display:grid;place-items:center}
+.gr{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;padding:14px 12px}
+.gr i{aspect-ratio:1;border-radius:12px;display:grid;place-items:center}
+.chip{position:absolute;border-radius:24px;display:grid;place-items:center;box-shadow:0 24px 36px -14px rgba(0,0,0,.65),inset 0 2px 0 rgba(255,255,255,.45),inset 0 -5px 0 rgba(0,0,0,.16)}
+.glo{position:absolute;display:flex;align-items:center;gap:10px;padding:12px 18px 12px 12px;border-radius:20px;background:#fff;color:#12101c;font-weight:800;font-size:24px;box-shadow:0 26px 40px -14px rgba(0,0,0,.6)}
+.glo span{width:42px;height:42px;border-radius:14px;display:grid;place-items:center}
+.graf{position:absolute;left:22px;top:392px;width:178px;height:124px;border-radius:24px;background:#1b1929;border:1px solid #3b3756;box-shadow:0 26px 40px -14px rgba(0,0,0,.7);padding:16px;display:flex;align-items:flex-end;gap:8px;transform:rotate(-5deg)}
+.graf i{flex:1;border-radius:7px;background:#47406f}
+svg{display:block}
+</style>
+<div id="a">
+<div class="halo" style="left:120px;top:60px;width:390px;height:390px;background:rgba(124,58,237,.55)"></div>
+<div class="halo" style="left:250px;top:280px;width:230px;height:200px;background:rgba(240,41,107,.38)"></div>
+<div class="tel"><div class="pan"><div class="isla"></div><div class="port"></div>
+<div class="ava"><svg width="78" height="78" viewBox="0 0 78 78"><circle cx="39" cy="31" r="14" fill="#12101c"/><path d="M11 78c0-17 12-27 28-27s28 10 28 27z" fill="#12101c"/></svg></div>
+<div class="b" style="width:118px;margin-top:56px;height:13px;background:#fff"></div><div class="b" style="width:160px;margin-top:10px"></div>
+<div class="nums"><div><i class="b" style="width:34px"></i></div><div style="background:#2b3315"><svg width="26" height="26" viewBox="0 0 24 24"><path d="M5 15.500 12 9l7 6.500" fill="none" stroke="#c4ff45" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div><i class="b" style="width:34px"></i></div></div>
+<div class="sig"><i class="b" style="width:84px;background:#12101c;height:11px"></i></div>
+<div class="gr" id="gr"></div></div></div>
+<div class="graf"><i style="height:26%"></i><i style="height:36%"></i><i style="height:33%"></i><i style="height:54%"></i><i style="height:73%;background:#9061ff"></i><i style="height:100%;background:#c4ff45"></i></div>
+<div class="glo" style="left:30px;top:120px;transform:rotate(-7deg)"><span style="background:#ffe3ee"><svg width="25" height="25" viewBox="0 0 24 24" fill="#f0296b"><path d="M12 20.800c-.4 0-.7-.1-1-.3C6.300 17.400 2 13.600 2 9.100 2 6 4.300 3.700 7.200 3.700c1.900 0 3.600.9 4.800 2.500 1.200-1.600 2.900-2.500 4.800-2.500C19.700 3.700 22 6 22 9.100c0 4.500-4.300 8.300-9 11.400-.3.2-.6.3-1 .3Z"/></svg></span>Me gusta</div>
+<div class="glo" style="right:8px;top:236px;transform:rotate(6deg)"><span style="background:#c4ff45"><svg width="25" height="25" viewBox="0 0 24 24" fill="#12101c"><path d="M9.500 11.600a4.300 4.300 0 1 0 0-8.600 4.300 4.300 0 0 0 0 8.600Zm0 1.900c-4.400 0-8 2.300-8 5.600 0 1 .8 1.900 1.900 1.900h12.200c1.100 0 1.900-.9 1.900-1.900 0-3.300-3.600-5.600-8-5.600ZM19 5.800a1.200 1.200 0 0 1 1.200 1.200v1.500h1.500a1.200 1.200 0 0 1 0 2.400h-1.500v1.500a1.200 1.200 0 0 1-2.400 0v-1.500h-1.500a1.200 1.200 0 0 1 0-2.400h1.500V7A1.200 1.200 0 0 1 19 5.800Z"/></svg></span>Seguidores</div>
+<div class="chip" id="ig" style="left:484px;top:86px;width:88px;height:88px;transform:rotate(11deg);background:linear-gradient(135deg,#ff9a3d,#f0296b 45%,#a82bc4)"></div>
+<div class="chip" id="tt" style="left:56px;top:262px;width:78px;height:78px;transform:rotate(-10deg);background:#1a1824"></div>
+<div class="chip" id="yt" style="left:478px;top:388px;width:82px;height:82px;transform:rotate(-8deg);background:linear-gradient(160deg,#ff5a4d,#e0001b)"></div>
+<div class="chip" id="sp" style="left:128px;top:22px;width:60px;height:60px;border-radius:19px;transform:rotate(9deg);background:#1db954"></div>
+<div class="chip" id="tg" style="left:414px;top:506px;width:60px;height:60px;border-radius:19px;transform:rotate(10deg);background:#229ed9"></div>
+</div>

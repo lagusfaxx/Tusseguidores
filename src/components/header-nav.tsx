@@ -6,7 +6,7 @@ import { PlatformIcon } from "./icons";
 
 export type RedDelMenu = { slug: string; label: string; color: string; products: number };
 
-type Props = { redes: RedDelMenu[]; mayorista: boolean; prueba: boolean };
+type Props = { redes: RedDelMenu[]; mayorista: boolean; prueba: boolean; packs: boolean };
 
 const ENLACE = "rounded-lg px-3 py-2 text-sm font-medium text-ink-200 transition-colors hover:bg-white/6 hover:text-white";
 
@@ -43,7 +43,7 @@ function Redes({ redes, alElegir }: { redes: RedDelMenu[]; alElegir: () => void 
  * Menú de la cabecera. En escritorio: las redes en un desplegable y cuatro
  * enlaces; en teléfono, todo dentro de un panel que abre el botón de menú.
  */
-export function HeaderNav({ redes, mayorista, prueba }: Props) {
+export function HeaderNav({ redes, mayorista, prueba, packs }: Props) {
   const [redesAbiertas, setRedesAbiertas] = useState(false);
   const [menuAbierto, setMenuAbierto] = useState(false);
   const desplegable = useRef<HTMLDivElement>(null);
@@ -106,6 +106,7 @@ export function HeaderNav({ redes, mayorista, prueba }: Props) {
             </div>
           ) : null}
         </div>
+        {packs ? <Link href="/packs" className={ENLACE}>Packs</Link> : null}
         {prueba ? (
           <Link href="/prueba-gratis" className={`${ENLACE} flex items-center gap-1.5`}>
             Prueba gratis
@@ -150,6 +151,11 @@ export function HeaderNav({ redes, mayorista, prueba }: Props) {
           <Link href="/catalogo" onClick={cerrar} className="btn btn-primary w-full text-base">
             Ver precios
           </Link>
+          {packs ? (
+            <Link href="/packs" onClick={cerrar} className="btn btn-ghost mt-2.5 w-full text-base">
+              Packs
+            </Link>
+          ) : null}
           {prueba ? (
             <Link
               href="/prueba-gratis"

@@ -29,7 +29,18 @@ export function generateMetadata(): Metadata {
     creator: s.site_name,
     verification: s.google_site_verification ? { google: s.google_site_verification } : undefined,
     formatDetection: { telephone: false },
-    icons: { icon: "/icon.svg", apple: "/icon.svg" },
+    // Google toma el ícono de los resultados de aquí: pide PNG o ICO cuadrado,
+    // múltiplo de 48 px. El SVG va al final, para los navegadores.
+    icons: {
+      icon: [
+        { url: "/favicon.ico", sizes: "48x48" },
+        { url: "/icon-96.png", sizes: "96x96", type: "image/png" },
+        { url: "/icon-192.png", sizes: "192x192", type: "image/png" },
+        { url: "/icon.svg", type: "image/svg+xml" },
+      ],
+      apple: "/apple-touch-icon.png",
+    },
+    manifest: "/site.webmanifest",
     alternates: { canonical: siteUrl() },
   };
 }

@@ -2,7 +2,9 @@ import Link from "next/link";
 import type { Metadata } from "next";
 import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
+import { PackCard } from "@/components/pack-card";
 import { ProductCard } from "@/components/product-card";
+import { packsDestacados } from "@/lib/packs";
 import {
   getFeaturedProducts, getPlatformServiceTypes, getPlatformsWithProducts,
   getPublishedProducts, cheapestTier, groupByServiceType,
@@ -19,6 +21,8 @@ import { LeerMas } from "@/components/leer-mas";
 import { Stars } from "@/components/stars";
 import { storeRating } from "@/lib/ratings";
 import { SelectorRed, type RedDelSelector } from "@/components/selector-red";
+import { portadaDe } from "@/lib/portada-url";
+import { DibujoPaso } from "@/components/dibujos";
 import { cantidadDePrueba, pruebaDisponible } from "@/lib/prueba";
 
 export function generateMetadata(): Metadata {
@@ -82,6 +86,7 @@ export default function HomePage() {
         const tier = cheapestTier(x);
         return {
           slug: x.slug,
+          imagen: portadaDe(x),
           name: x.name.replace(` para ${label}`, ""),
           price: tier ? formatClp(tier.priceClp) : "—",
           entrega: x.delivery_label,
@@ -90,6 +95,7 @@ export default function HomePage() {
     };
   });
 
+  const packs = packsDestacados(3);
   const rating = storeRating();
   const prueba = pruebaDisponible() ? cantidadDePrueba() : 0;
   // Las combinaciones red + servicio que la gente busca por su nombre
@@ -110,8 +116,8 @@ export default function HomePage() {
         {/* ---------------------------------------------------------- Hero */}
         <section className="bg-halo border-b border-white/8">
           <div className="mx-auto max-w-6xl px-4 pb-10 pt-9 sm:pb-16 sm:pt-16">
-            <div className="grid items-start gap-8 lg:grid-cols-[1fr_1fr] lg:gap-14">
-              <div className="max-w-xl lg:pt-6">
+            <div className="grid items-center gap-6 md:grid-cols-[1.1fr_0.9fr] lg:gap-10">
+              <div className="max-w-xl">
                 <p className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-ink-200">
                   <span className="h-1.5 w-1.5 rounded-full bg-lime-400" />
                   Tienda chilena · precios con IVA
@@ -163,6 +169,20 @@ export default function HomePage() {
                 </div>
               </div>
 
+              {/* Adorno: no dice nada que no diga el texto, por eso va sin alt. */}
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src="/img/hero.webp"
+                alt=""
+                width={1240}
+                height={1200}
+                decoding="async"
+                fetchPriority="high"
+                className="mx-auto -my-2 w-full max-w-[19rem] select-none sm:max-w-[24rem] md:max-w-none"
+              />
+            </div>
+
+            <div className="mt-6 sm:mt-8">
               <SelectorRed redes={redes} />
             </div>
           </div>
@@ -202,6 +222,23 @@ export default function HomePage() {
             </p>
           ) : null}
         </section>
+
+        {/* ----------------------------------------------------------- Packs */}
+        {packs.length ? (
+          <section aria-label="Packs" className="mx-auto max-w-6xl px-4 pb-12 sm:pb-16">
+            <div className="flex items-end justify-between gap-4">
+              <p className="font-display text-2xl font-bold tracking-tight sm:text-3xl">
+                Llévalo todo junto y paga menos
+              </p>
+              <Link href="/packs" className="shrink-0 text-sm font-semibold text-ink-200 hover:text-white">
+                Ver packs →
+              </Link>
+            </div>
+            <div className="mt-5 grid gap-3 sm:mt-7 sm:grid-cols-2 sm:gap-5 lg:grid-cols-3">
+              {packs.map((pack) => <PackCard key={pack.id} pack={pack} conRed />)}
+            </div>
+          </section>
+        ) : null}
 
         {/* ------------------------------------------------- Panel mayorista */}
         {getBoolSetting("reseller_enabled", true) ? (
@@ -253,12 +290,15 @@ export default function HomePage() {
                 ["Pagas", "Webpay, transferencia o Mercado Pago."],
                 ["Sigues el avance", "Con tu código de pedido."],
               ].map(([title, text], i) => (
-                <li key={title} className="card h-full p-4 sm:p-5">
-                  <span className="inline-grid h-7 w-7 place-items-center rounded-lg bg-lime-400 font-mono text-xs font-bold text-ink-950">
+                <li key={title} className="card relative h-full overflow-hidden">
+                  <DibujoPaso paso={i} />
+                  <span className="absolute left-3 top-3 inline-grid h-7 w-7 place-items-center rounded-lg bg-lime-400 font-mono text-xs font-bold text-ink-950">
                     {i + 1}
                   </span>
-                  <h3 className="mt-3 text-sm font-semibold sm:text-base">{title}</h3>
-                  <p className="mt-1.5 text-[13px] leading-relaxed text-ink-400 sm:text-sm">{text}</p>
+                  <div className="p-4 sm:p-5">
+                    <h3 className="text-sm font-semibold sm:text-base">{title}</h3>
+                    <p className="mt-1.5 text-[13px] leading-relaxed text-ink-400 sm:text-sm">{text}</p>
+                  </div>
                 </li>
               ))}
             </ol>
@@ -329,10 +369,15 @@ export default function HomePage() {
                   <li key={`${c.platform}-${c.service_type}`}>
                     <Link
                       href={`/${c.platform}/${c.service_type}`}
-                      className="inline-block rounded-full border border-white/12 bg-white/5 px-3.5 py-2 text-sm text-ink-200 transition-colors hover:border-brand-400/50 hover:text-white"
+                      className="inline-flex items-center gap-2 rounded-full border border-white/12 bg-white/5 px-3.5 py-2 text-sm text-ink-200 transition-colors hover:border-brand-400/50 hover:text-white"
                     >
-                      Comprar {serviceTypeLabel(c.service_type).toLowerCase()}{" "}
-                      {platformLabel(c.platform)}
+                      <span style={{ color: platformAccent(c.platform) }}>
+                        <PlatformIcon slug={c.platform} className="h-4 w-4" />
+                      </span>
+                      <span>
+                        Comprar {serviceTypeLabel(c.service_type).toLowerCase()}{" "}
+                        {platformLabel(c.platform)}
+                      </span>
                     </Link>
                   </li>
                 ))}

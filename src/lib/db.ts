@@ -56,6 +56,10 @@ function migrate(database: Database.Database) {
     ["provider_services", "variant", "TEXT NOT NULL DEFAULT ''"],
     ["provider_services", "order_kind", "TEXT NOT NULL DEFAULT 'default'"],
     ["provider_services", "start_minutes", "INTEGER"],
+    ["provider_services", "reliability", "INTEGER NOT NULL DEFAULT 85"],
+    ["provider_services", "route_speed", "INTEGER"],
+    ["provider_services", "real_minutes", "INTEGER"],
+    ["provider_services", "real_orders", "INTEGER NOT NULL DEFAULT 0"],
     ["orders", "comments", "TEXT"],
     ["orders", "transfer_notified_at", "TEXT"],
     ["orders", "transfer_reference", "TEXT"],
@@ -75,6 +79,11 @@ function migrate(database: Database.Database) {
     // Segundo proveedor: de quién es cada servicio y su número en esa API.
     ["provider_services", "provider", "TEXT NOT NULL DEFAULT 'honestsmm'"],
     ["provider_services", "remote_id", "INTEGER"],
+    // Packs: un pedido con varios productos. Cada destino sabe el suyo.
+    ["orders", "pack_id", "TEXT"],
+    ["order_targets", "product_id", "INTEGER"],
+    ["order_targets", "label", "TEXT"],
+    ["order_targets", "reference_service_id", "INTEGER"],
   ];
 
   const added: string[] = [];

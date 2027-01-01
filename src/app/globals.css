@@ -227,3 +227,14 @@ select.field optgroup {
   box-shadow: -12px 0 12px -12px rgba(0, 0, 0, 0.9);
 }
 .admin-table tr:hover td.sticky { background: #16162a; }
+
+/* Encabezado de red: color de la red a la izquierda y la portada fundida. */
+.banda-red {
+  background:
+    radial-gradient(34rem 20rem at 0% 0%, color-mix(in srgb, var(--red) 26%, transparent), transparent 70%),
+    var(--color-ink-900);
+}
+.banda-red-arte {
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 42%);
+  mask-image: linear-gradient(90deg, transparent, #000 42%);
+}

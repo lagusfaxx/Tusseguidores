@@ -5,7 +5,7 @@ import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
 import { StatusBadge } from "@/components/order-status";
 import {
-  getOrderByCode, orderTargets, sincronizarPedido, ORDER_STATUS_LABEL,
+  enlacesDePack, getOrderByCode, orderTargets, sincronizarPedido, ORDER_STATUS_LABEL,
 } from "@/lib/orders";
 import {
   pasosDelPedido, resumenDeEstado, avanceDelPedido, puedeCorregirDestino,
@@ -30,7 +30,9 @@ import { pagarPedido } from "../actions";
 import { get } from "@/lib/db";
 import { rutaRecompra } from "@/lib/recompra";
 import { getProductsByPlatform } from "@/lib/catalog";
+import { PackSugerido } from "@/components/pack-card";
 import { ProductCard } from "@/components/product-card";
+import { packsDeRed } from "@/lib/packs";
 import { RecordarPedido } from "@/components/pedidos-recientes";
 
 export const metadata: Metadata = {
@@ -100,6 +102,10 @@ export default async function OrderPage({ params, searchParams }: Params) {
   const paraSumar = entregado && deLaTienda && producto
     ? getProductsByPlatform(producto.platform).filter((p) => p.id !== order.product_id).slice(0, 3)
     : [];
+
+  const packSugerido = entregado && deLaTienda && producto && !order.pack_id
+    ? packsDeRed(producto.platform).find((p) => p.popular)
+    : undefined;
 
   return (
     <>
@@ -255,7 +261,7 @@ export default async function OrderPage({ params, searchParams }: Params) {
                   <div className="min-w-0 flex-1">
                     <h2 className="font-bold leading-snug">{order.product_name}</h2>
                     <p className="mt-1 text-sm text-ink-400">
-                      {formatNumber(order.quantity)} unidades · {prueba ? "gratis" : formatClp(order.amount_clp)}
+                      {order.pack_id ? `${destinos.length} servicios` : `${formatNumber(order.quantity)} unidades`} · {prueba ? "gratis" : formatClp(order.amount_clp)}
                     </p>
                   </div>
                 </div>
@@ -263,7 +269,9 @@ export default async function OrderPage({ params, searchParams }: Params) {
                 <dl className="mt-5 grid gap-x-6 gap-y-3 border-t border-white/8 pt-5 text-sm sm:grid-cols-2">
                   <div className="sm:col-span-2">
                     <dt className="text-ink-400">
-                      {destinos.length > 1 ? `Destinos (${destinos.length} publicaciones)` : "Destino"}
+                      {order.pack_id
+                        ? "Lo que trae tu pack"
+                        : destinos.length > 1 ? `Destinos (${destinos.length} publicaciones)` : "Destino"}
                     </dt>
                     {destinos.length > 1 ? (
                       <dd className="mt-1 space-y-1.5">
@@ -272,11 +280,14 @@ export default async function OrderPage({ params, searchParams }: Params) {
                             key={destino.id}
                             className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 rounded-lg border border-white/8 bg-white/3 px-3 py-2"
                           >
+                            {destino.label ? (
+                              <span className="w-full text-sm font-semibold">{destino.label}</span>
+                            ) : null}
                             <span className="min-w-0 flex-1 break-all font-mono text-xs text-ink-200">
                               {destino.link}
                             </span>
                             <span className="shrink-0 text-xs text-ink-400">
-                              {formatNumber(destino.quantity)} ·{" "}
+                              {destino.label ? "" : `${formatNumber(destino.quantity)} · `}
                               {destino.provider_order_id
                                 ? ORDER_STATUS_LABEL[destino.status] ?? destino.status
                                 : "en la fila"}
@@ -294,7 +305,10 @@ export default async function OrderPage({ params, searchParams }: Params) {
                   </div>
                   <div>
                     <dt className="text-ink-400">Reposición</dt>
-                    <dd>{textoDeGarantia(reposicion)}</dd>
+                    <dd>
+                      {destinos[0]?.label ? `${destinos[0].label}: ` : ""}
+                      {textoDeGarantia(reposicion)}
+                    </dd>
                   </div>
                   <div>
                     <dt className="text-ink-400">Última actualización</dt>
@@ -339,7 +353,7 @@ export default async function OrderPage({ params, searchParams }: Params) {
               ) : null}
 
               {/* ------------------------------------------------- recompra */}
-              {entregado && (recompra || paraSumar.length) ? (
+              {entregado && (recompra || packSugerido || paraSumar.length) ? (
                 <section className="card p-5 sm:p-6">
                   {recompra ? (
                     <div className="flex flex-wrap items-center justify-between gap-4">
@@ -352,6 +366,7 @@ export default async function OrderPage({ params, searchParams }: Params) {
                       </Link>
                     </div>
                   ) : null}
+                  {packSugerido ? <PackSugerido pack={packSugerido} /> : null}
                   {paraSumar.length ? (
                     <div className={recompra ? "mt-6 border-t border-white/8 pt-5" : ""}>
                       <h3 className="text-sm font-semibold uppercase tracking-wider text-ink-400">
@@ -371,10 +386,14 @@ export default async function OrderPage({ params, searchParams }: Params) {
               {puedeCorregirDestino(order) || (reposicion.disponible && !reposicionAbierta) || devolucion ? (
                 <section className="card divide-y divide-white/8">
                   {puedeCorregirDestino(order) ? (
-                    <Accion titulo={destinos.length > 1 ? "Corregir las publicaciones" : "Corregir el destino"}>
+                    <Accion titulo={order.pack_id ? "Corregir los enlaces" : destinos.length > 1 ? "Corregir las publicaciones" : "Corregir el destino"}>
                       <CorregirDestino
                         code={order.code}
-                        links={destinos.length ? destinos.map((d) => d.link) : [order.link]}
+                        links={
+                          order.pack_id
+                            ? enlacesDePack(destinos).map((e) => e.link)
+                            : destinos.length ? destinos.map((d) => d.link) : [order.link]
+                        }
                         etiqueta={producto?.link_label ?? "Enlace o usuario"}
                       />
                     </Accion>

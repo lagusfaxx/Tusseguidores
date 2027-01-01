@@ -160,6 +160,44 @@ export function overallScore(drop, speed) {
   return drop * DROP_WEIGHT + speed * SPEED_WEIGHT;
 }
 
+/**
+ * Lo que se asume de un servicio que nunca hemos usado. No es 100 a propósito:
+ * entre uno probado que cumple y uno desconocido, gana el probado.
+ */
+export const FIABILIDAD_INICIAL = 85;
+
+/**
+ * Puntaje con el que se elige de verdad: lo que promete el nombre, corregido
+ * por cómo ha entregado (ver rendimiento.ts).
+ */
+export function routingScore(service) {
+  const speed = service.route_speed ?? service.speed_score;
+  return (
+    overallScore(service.drop_score, speed) *
+    ((service.reliability ?? FIABILIDAD_INICIAL) / 100)
+  );
+}
+
+/**
+ * Unidades por día que promete el nombre ("5k-50k/Day", "Speed: 100/D").
+ * De un rango se toma el extremo bajo: es el que se puede sostener.
+ */
+export function dailyRateFromName(name) {
+  const m = String(name ?? "").match(
+    /(\d+(?:[.,]\d+)?)\s*(k|m)?\s*(?:(?:-|–|to)\s*(\d+(?:[.,]\d+)?)\s*(k|m)?)?\s*(?:\/|per\s*)?\s*(?:day|d)\b(?!\s*(?:refill|guarant|garant|♻))/i,
+  );
+  // Sin barra ni "per" solo vale con unidad ("50KDAY"); "30 Days" es otra cosa.
+  if (!m || (!/\/|per/i.test(m[0]) && !/[km]\s*day/i.test(m[0]))) return null;
+  const escala = (u) => (/m/i.test(u ?? "") ? 1e6 : /k/i.test(u ?? "") ? 1e3 : 1);
+  return Math.round(Number(m[1].replace(",", ".")) * escala(m[2] ?? m[4]));
+}
+
+/** Velocidad 0-100 a partir de los minutos que tardó en terminar la entrega. */
+export function measuredSpeedScore(minutes) {
+  const tramos = [[30, 100], [60, 94], [180, 86], [360, 78], [720, 66], [1440, 54], [2880, 38], [5760, 22]];
+  return tramos.find(([tope]) => minutes <= tope)?.[1] ?? 8;
+}
+
 /** Días de reposición leídos del nombre del servicio. */
 export function refillDaysFromName(name) {
   const n = String(name ?? "");

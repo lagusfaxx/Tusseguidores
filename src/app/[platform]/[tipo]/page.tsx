@@ -4,7 +4,7 @@ import type { Metadata } from "next";
 import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
 import { ProductCard } from "@/components/product-card";
-import { PlatformIcon } from "@/components/icons";
+import { BandaRed } from "@/components/banda-red";
 import { Stars } from "@/components/stars";
 import { LeerMas } from "@/components/leer-mas";
 import {
@@ -151,11 +151,7 @@ export default async function PlatformTypePage({ params }: Params) {
             <span className="text-ink-200">{etiqueta}</span>
           </nav>
 
-          <div className="mt-5 flex items-start gap-3 sm:gap-4">
-            <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-brand-500/30 to-accent-500/25 text-brand-300 sm:h-14 sm:w-14 sm:rounded-2xl">
-              <PlatformIcon slug={platform} className="h-6 w-6 sm:h-7 sm:w-7" />
-            </span>
-            <div>
+          <BandaRed red={platform} tipo={tipo}>
               <h1 className="text-2xl font-extrabold tracking-tight sm:text-3xl lg:text-4xl">
                 {titulo(platform, tipo)}
               </h1>
@@ -166,10 +162,9 @@ export default async function PlatformTypePage({ params }: Params) {
                 pesos chilenos y sin pedirte la contraseña.
               </p>
               {rating ? <Stars rating={rating} tamano="md" className="mt-3" /> : null}
-            </div>
-          </div>
+          </BandaRed>
 
-          <div className="mt-7 grid gap-3 sm:grid-cols-2 sm:gap-5 lg:mt-9 lg:grid-cols-4">
+          <div className={`mt-7 grid gap-3 sm:grid-cols-2 sm:gap-5 lg:mt-9 ${productos.length === 3 ? "lg:grid-cols-3" : "lg:grid-cols-4"}`}>
             {productos.map((product) => (
               <ProductCard key={product.id} product={product} />
             ))}
